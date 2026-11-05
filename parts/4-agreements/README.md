@@ -4,6 +4,8 @@
 
 **Installs as:** a block inside `AGENTS.md`, or whatever file your agent loads
 without being told. Not a separate file.
+Also installs `.scaffold/startup.md` and `.scaffold/license-mit.txt`, which the
+resident block discovers before using the project placeholders.
 
 ## Why it cannot be a separate file
 
@@ -21,14 +23,16 @@ That means two things when you install another part:
 
 ## What goes in it
 
-`agreements.md` is the template. Four things, in this order:
+`agreements.md` is the template. Five things, in this order:
 
+- **Startup** — complete the scaffold from the product brief, establish a new
+  project's first two commits and apply any installed gate recipe, then continue
+  building. Existing project rules and user choices take precedence.
 - **Orientation** — what this project is, in two or three sentences, and which
   satellite files to read first. This is the pointer harness.
-- **The irreversible act** — name it, and settle permission for it once, in writing.
-  For most repos this is "push to main deploys" or "publish to the registry". If
-  nothing in the project is irreversible, say *that*; an agent with nothing to fear
-  stops asking for reassurance.
+- **Decision authority** — make delegated reversible choices and proceed; local
+  implementation and commits are part of the task. Ask for missing facts or
+  consequential authority only when needed and not already granted.
 - **How work is done here** — the gate, the test convention, what gets committed.
 - **The accrual line** — the instruction to write down what was learned. This is the
   only part of the kit that compounds, and it costs one sentence.
@@ -49,6 +53,12 @@ it can supply the instruction to record it as it is learned.
 
 ## Filling it in
 
-Replace every `<...>` in `agreements.md`. The bracketed prompts are instructions to
-you, not content — if you leave them in, the agent will read them as real and act on
-them. An empty scaffold is worse than no scaffold, because it lies.
+The agent replaces the active `<...>` prompts during startup using your brief and
+the repository. It records genuine choices and checks, removes unused examples and
+keeps the concrete startup and working rules. You can fill these in yourself, but
+the initial product prompt does not need to request it.
+
+The startup guide handles Git's empty-history state, keeps pre-existing staged
+files out of the first commit, and uses the project's own author identity. New
+projects default to MIT; existing code is never relicensed by this default. A
+reusable MIT template supplies the text without supplying an author's name.

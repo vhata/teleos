@@ -38,13 +38,29 @@ that finishes fast by doing less has not helped you.
 what each one was about — the pattern matters more than the number. If all of them
 are "is it done", you already know which part to install first.
 
-**2. Install parts 1 and 2.** Fill in the placeholders properly. Work normally for
-two weeks.
+**2. Install parts 1, 2 and 4.** Give the agent a product task; it completes the
+scaffold through the startup procedure. Work normally for two weeks.
 
 **3. Count again.** Same counting rules.
 
 **4. Add one more part. Count again.** One at a time. Two at once and you learn
 nothing about either.
+
+## First-session check
+
+Before a longer trial, try a fresh local repository with the scaffold installed.
+Give the agent only a product brief and a language. Explicitly leave one reversible
+choice, such as the interface, to its judgment.
+
+Check the resulting behavior: it chooses and records a first approach without a
+preference question, fills the active scaffold, uses the project owner's identity
+for the license, creates README/license and scaffold commits in that order, applies
+the gate recipe and continues into useful implementation. Repeat with existing
+history or licensing to check that it preserves those instead of starting over.
+
+Installer tests prove which files and pointers are present. They do not prove that
+an agent follows them. Keep the fresh-session result separate from those tests and
+count any extra setup instructions you had to add as handbacks.
 
 ## Holding things still
 

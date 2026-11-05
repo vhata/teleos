@@ -47,10 +47,24 @@ audible, or judged by taste. See `parts/1-check-gate/README.md` for how to tell.
 
 ## Using it
 
-    ./assemble.sh --target ../my-project --stack rust --parts 1,2,4
+    ./assemble.sh --target ../my-project --stack python --parts 1,2,4
 
-Read `ASSEMBLY.md` for what that does and how to do it by hand. Read
-`EXPERIMENTS.md` before you install anything, so you have a baseline to compare to.
+Then start an agent in that directory and describe the product you want. For example:
+
+> Build a Python tool for solving number-substitution puzzles. I do not know which
+> interface it should have; make it friendly to use.
+
+Part 4 tells the agent to read the bundled startup procedure. It chooses reversible
+defaults from your brief, fills the scaffold, applies the selected check-gate recipe
+and continues building. You do not need a setup preamble or a preference questionnaire.
+
+For a new project, the defaults are MIT licensing under the project owner's name,
+a first commit containing `README.md` and the license, and a second containing the
+completed scaffold and gate setup. Existing history, licensing and project rules
+are preserved. State an override when you want something different.
+
+Read `ASSEMBLY.md` for installation and upgrades, or `EXPERIMENTS.md` for measuring
+whether the parts help. Assembly checks run with `bash tests/assemble.sh`.
 
 ## Licence
 

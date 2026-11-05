@@ -1,3 +1,10 @@
+## Start here
+
+Read `.scaffold/startup.md` before asking setup questions or treating placeholders
+as requirements. Complete the scaffold from the user's product brief and the
+repository, then continue the requested work. This is the repository's local
+workflow; coordinating work or review does not require another workflow package.
+
 ## This project: `<name>`
 
 <One paragraph: what this is, who uses it, what it talks to. Enough that someone who
@@ -7,14 +14,22 @@ has never opened the repo knows what they are looking at.>
 
 ### Working agreements
 
-- **The irreversible act here is <naming it: push to main deploys / `cargo publish` /
-  a migration against the production database / nothing, this is a local tool>.**
-  <Settle permission once: "Finished, checked work goes straight to main without
-  asking" — or — "Always stop and ask before this one step." Either is fine. Silence
-  is not.>
+- **Make reversible choices and proceed.** Use the brief, existing conventions and
+  the simplest useful design. If the user says they do not know which interface or
+  approach they want, that choice is delegated: choose, state the reason, record
+  it, and build. Do not turn it into a preference questionnaire or confirmation.
+- **Ask only for a fact or authority you need to proceed correctly.** First inspect
+  the repository and available evidence. An unknown preference with a reasonable,
+  reversible default is not a blocker. Record a real blocker in `TODO.md` if it is
+  installed, otherwise here, and continue independent work.
+- **Local implementation, checks and commits are authorized by the task.** Follow
+  existing repository rules. The first two commits for a new project are described
+  in `.scaffold/startup.md`. Publishing, deploying, merging into an existing main
+  branch, spending money and destructive operations need explicit authorization
+  unless already granted. User instructions override these defaults.
 - **The gate is `<command>`.** It must pass before <push / commit / handing back>.
-  <If you have installed part 1, this is that command. If you have not, say what
-  passes for one.>
+  <Fill this from the installed recipe or existing checks during startup. The
+  startup guide explains validation for the two initial scaffold commits.>
 - **Evidence before claims.** Run the check and read its output before saying
   something works. Say plainly what was not verified, especially <the part of this
   project a machine cannot judge — how it looks, how it sounds, whether the wording
@@ -22,7 +37,8 @@ has never opened the repo knows what they are looking at.>
 - **Tests with behaviour changes; test-first for bug fixes.** <Or your own rule. If
   you do not want tests, say so explicitly — an agent that has not been told will
   write them, or feel bad about not writing them, and either way it will ask.>
-- **Commits:** <message style, author email if it matters, and whether to squash.>
+- **Commits:** use the project's configured author identity and existing message
+  conventions. Do not invent an author or add agent attribution.
 - <Anything you have already had to say twice. That is the real test of whether a
   line belongs here.>
 

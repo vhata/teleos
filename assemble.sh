@@ -34,7 +34,7 @@ usage: assemble.sh --target DIR --parts LIST [--stack NAME] [options]
   --stack NAME     typescript-node | python | rust | go | generic-make
                    required when part 1 is selected
   --resident FILE  file the agent auto-loads (default: AGENTS.md)
-  --force          overwrite files that already exist
+  --force          overwrite copied files; preserve existing resident agreements
   --dry-run        print what would happen, change nothing
   --list           show the parts and exit
 
@@ -102,7 +102,7 @@ install_file() {  # src dst
   local src="$1" dst="$2"
   if [ -e "$dst" ] && [ "$FORCE" -eq 0 ]; then
     note "skip   $(basename "$dst")  (exists; --force to overwrite)"
-    return 1
+    return 0
   fi
   if [ "$DRY" -eq 1 ]; then note "would write $(basename "$dst")"; return 0; fi
   cp "$src" "$dst"
@@ -114,13 +114,20 @@ printf '\nassembling parts [%s] into %s\n\n' "$(echo "$SELECTED" | tr ' ' ',')" 
 # --- satellites -------------------------------------------------------------
 for p in $SATELLITES; do
   has_part "$p" || continue
-  install_file "$KIT/parts/$p-${PART_NAME[$p]}/${PART_FILE[$p]}" "$TARGET/${PART_FILE[$p]}" || true
+  install_file "$KIT/parts/$p-${PART_NAME[$p]}/${PART_FILE[$p]}" "$TARGET/${PART_FILE[$p]}"
 done
 
 # --- part 4: resident block, with pointers for whatever was selected --------
 if has_part 4; then
+  if [ "$DRY" -eq 0 ]; then mkdir -p "$TARGET/.scaffold"; fi
+  install_file "$KIT/parts/4-agreements/startup.md" "$TARGET/.scaffold/startup.md"
+  install_file "$KIT/parts/4-agreements/license-mit.txt" "$TARGET/.scaffold/license-mit.txt"
   tmp_p="$(mktemp)"; tmp_b="$(mktemp)"
   trap 'rm -f "$tmp_p" "$tmp_b"' EXIT
+  if has_part 1; then
+    # shellcheck disable=SC2016 # Markdown backticks are literal.
+    printf -- '- `.scaffold/check-gate-%s.md` — apply this recipe during startup and record the gate command.\n' "$STACK" >> "$tmp_p"
+  fi
   for p in $SATELLITES; do
     has_part "$p" || continue
     cat "$KIT/parts/4-agreements/pointers/$p-${PART_NAME[$p]}.md" >> "$tmp_p"
@@ -142,8 +149,15 @@ if has_part 4; then
   if [ "$DRY" -eq 1 ]; then
     note "would add the agreements block to $RESIDENT"
   elif [ -e "$TARGET/$RESIDENT" ]; then
-    if grep -q '^### Working agreements$' "$TARGET/$RESIDENT" && [ "$FORCE" -eq 0 ]; then
-      note "skip   $RESIDENT  (already has a Working agreements block)"
+    if grep -Fq '.scaffold/startup.md' "$TARGET/$RESIDENT"; then
+      note "skip   $RESIDENT  (already has startup instructions)"
+    elif grep -Eiq '^#{1,6}[[:space:]]+Working agreements[[:space:]]*$' "$TARGET/$RESIDENT"; then
+      {
+        awk '/^## This project:/ { exit } { print }' "$KIT/parts/4-agreements/agreements.md"
+        cat "$TARGET/$RESIDENT"
+      } > "$tmp_b"
+      cat "$tmp_b" > "$TARGET/$RESIDENT"
+      note "update $RESIDENT  (startup instructions added; existing agreements preserved)"
     else
       { printf '\n---\n\n'; cat "$tmp_b"; } >> "$TARGET/$RESIDENT"
       note "append $RESIDENT  (agreements block added at the end)"
@@ -160,9 +174,8 @@ if has_part 1; then
     note "would place the $STACK check-gate recipe in .scaffold/"
   else
     mkdir -p "$TARGET/.scaffold"
-    cp "$KIT/parts/1-check-gate/stacks/$STACK.md" "$TARGET/.scaffold/check-gate-$STACK.md"
-    cp "$KIT/parts/1-check-gate/observability.md" "$TARGET/.scaffold/observability.md"
-    note "write  .scaffold/check-gate-$STACK.md  (apply it by hand — see below)"
+    install_file "$KIT/parts/1-check-gate/stacks/$STACK.md" "$TARGET/.scaffold/check-gate-$STACK.md"
+    install_file "$KIT/parts/1-check-gate/observability.md" "$TARGET/.scaffold/observability.md"
   fi
 fi
 
@@ -181,19 +194,22 @@ MANIFEST
   note "write  .scaffold/manifest"
 fi
 
-# --- what the human still has to do ----------------------------------------
-printf '\nstill yours to do:\n\n'
+# --- next session ----------------------------------------------------------
+printf '\nnext session:\n\n'
 if [ "$WARN_NO_RESIDENT" -eq 1 ]; then
   printf '  WARNING: satellites installed without part 4. Nothing tells the agent\n'
   printf '           they exist, so they will sit unread. Add pointer lines by\n'
   printf '           hand, or re-run with part 4 included.\n\n'
 fi
-if has_part 1; then
-  printf '  - Apply .scaffold/check-gate-%s.md. It is not applied automatically\n' "$STACK"
-  printf '    because it edits build files that are yours. Then break something on\n'
-  printf '    purpose and watch the gate go red.\n'
+if has_part 4; then
+  printf '  Describe what you want to build. The agent reads .scaffold/startup.md\n'
+  printf '  through %s, completes the scaffold, applies the selected gate, and\n' "$RESIDENT"
+  printf '  continues the task. New projects default to MIT and two setup commits:\n'
+  printf '  README + license first, completed scaffold second. Existing project\n'
+  printf '  rules and explicit user instructions take precedence.\n'
+else
+  printf '  Include part 4 to have the agent complete setup from your product brief.\n'
+  printf '  Otherwise complete the placeholders and apply any selected gate recipe\n'
+  printf '  yourself, then tell the agent where to read the installed files.\n'
 fi
-printf '  - Fill in every <...> placeholder in the files just written. They are\n'
-printf '    prompts to you, not content: an agent will read leftover brackets as\n'
-printf '    real instructions and act on them.\n'
 printf '\n'

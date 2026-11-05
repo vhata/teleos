@@ -8,7 +8,8 @@ template you can stamp out repeatedly.
     ./assemble.sh --target ../my-project --parts 1,2,4 --stack rust
 
 `--parts all` installs everything. `--dry-run` shows what would happen.
-`--force` overwrites files that already exist. The resident file defaults to
+`--force` overwrites copied files, while preserving existing resident agreements.
+The resident file defaults to
 `AGENTS.md`; use `--resident FILE` to match the file your agent loads automatically.
 
 Run the script with Bash 3.2 or newer and standard command-line utilities. All
@@ -18,14 +19,17 @@ without it, the manifest records the kit revision as `unknown`.
 It is safe to re-run: existing files are skipped, and the resident block is not
 appended twice.
 
-What it does **not** do is apply the check gate. That part edits `package.json`,
-`Makefile`, `pyproject.toml` — files that are yours and may already have content.
-The recipe is dropped at `.scaffold/check-gate-<stack>.md` for you to apply. Its tools
-are examples for the target project; assembly does not install or run them.
+The assembler copies the check-gate recipe to `.scaffold/check-gate-<stack>.md`.
+With part 4 installed, the agent reads it during startup and applies it to your
+project's build configuration. This needs the product brief and existing files, so
+the copy step itself does not install dependencies or edit build files.
+
+Part 4 also installs `.scaffold/startup.md` and an MIT license template. Its resident
+instructions point to the startup procedure before any project placeholders.
 
 ## By hand
 
-Three steps. The third is the one people skip.
+Four steps. The third is the one people skip.
 
 **1. Copy the satellite files to the repo root.**
 
@@ -39,6 +43,10 @@ Three steps. The third is the one people skip.
 **2. Add the resident block.** Copy `parts/4-agreements/agreements.md` into
 `AGENTS.md`, or the file your agent loads automatically — appended if the file
 exists, as the whole file if it does not.
+Copy `parts/4-agreements/startup.md` and `parts/4-agreements/license-mit.txt` into
+`.scaffold/` under those same names. The resident block loads the startup guide.
+Record the selected `parts`, `stack` (or `none`) and `resident` in
+`.scaffold/manifest` as `key=value` lines.
 
 **3. Splice the pointers.** The block has a `{{POINTERS}}` line in it. Replace that
 line with `Read these first:`, a blank line, and the fragment from
@@ -48,24 +56,35 @@ none, delete the `{{POINTERS}}` line.
 Step 3 is what makes the other files visible. Skip it and you have a repo full of
 documents the agent has never been told to open.
 
-**4. Apply the check gate** if part 1 is in the combination: open
-`parts/1-check-gate/stacks/<your-stack>.md` and follow it.
+**4. Include the gate recipe** if part 1 is in the combination. Copy
+`parts/1-check-gate/stacks/<your-stack>.md` to
+`.scaffold/check-gate-<your-stack>.md` and add its path to the resident pointers.
+The agent applies the recipe during startup. You can also apply
+it yourself if you are assembling a fully prepared template.
 
-## Then fill in the placeholders
+## Then describe the product
 
-Every `<...>` in the installed files is a prompt to you, not content. An agent
-reading `<The decision, as a statement rather than a topic>` will treat it as a real
-instruction, because it has no way to know otherwise.
+Start the agent in the target directory and tell it what you want to build. The
+startup procedure makes completing the scaffold part of that task. The agent fills
+active `<...>` prompts from your brief and the repository, removes unused example
+entries, records its choices and continues with implementation.
 
-An empty scaffold is worse than no scaffold. It costs the same to read, and it lies.
+An undecided but reversible choice is the agent's to make. If you say you have no
+interface preference and want the friendliest result, it selects a first interface
+and explains why. Only missing facts or authority that prevent correct progress
+need a question. The default workflow already permits local setup, checks and
+commits; publishing, deployment and other consequential actions still need the
+appropriate authorization.
 
-Budget twenty minutes. The parts that genuinely need thought:
+A brand-new project defaults to MIT under its owner's identity. Its first commit
+is the short product README and license; the second is the completed scaffold and
+gate setup. The first real behavior establishes meaningful tests, and subsequent
+implementation commits must pass the gate. Existing history, licenses, user work
+and explicit project rules take precedence. No history is rewritten during startup.
 
-- the irreversible act, and whether permission is pre-granted
-- what the gate command actually is
-- what a machine cannot check here
-- the Deferred list, if you installed part 5 — anything you have already decided
-  against is worth writing down while you still remember why
+You can override these defaults in the resident file or in your request. You can
+also complete the templates by hand; the startup procedure preserves completed
+project-specific content.
 
 ## Making it a repo template
 
@@ -76,8 +95,8 @@ project-specific back to the generic form, but keep the decisions you make the s
 way every time — your commit conventions, your gate name, your house style.
 
 **2. Put the stack's gate in it for real.** A template with a working
-`make check` from the first commit is worth far more than one with instructions for
-adding one. This is why one template per stack beats one template for everything.
+`make check` ready for the first feature is worth far more than one with instructions
+for adding one. This is why one template per stack beats one template for everything.
 
 **3. Keep a clean local template directory.** Copy its files into a new project
 directory when you start work. Include hidden files such as `.scaffold/`, but leave
@@ -108,9 +127,14 @@ the mechanism. Everything it collects comes later, per project, for free.
 
 ## Updating a repo that already has parts installed
 
-Re-run `assemble.sh` with the parts you want to add. Existing files are skipped, so
-only the new ones land — but the pointer splice only happens when the resident block
-is first written, so **add the new pointer line by hand**, or let the agent do it:
+Re-run `assemble.sh` with the full set of parts you want to use. Existing files are
+preserved. An older resident block without a startup pointer gets the startup
+instructions prepended, so the next agent session discovers setup without another
+prompt. Completed agreements are preserved, and repeated runs do not duplicate the
+startup instructions.
+
+Pointers to newly added satellites still need adding when the resident block already
+exists. Add the new pointer line by hand, or let the agent do it:
 
 > Add the pointer line for `DECISIONS.md` from the kit to the "Read these first"
 > list in AGENTS.md.

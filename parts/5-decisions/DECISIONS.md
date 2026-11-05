@@ -6,6 +6,10 @@ What was decided, what was deliberately left out, and what is still open.
 that was not explicitly asked for, and **Open** before asking a question — it may
 already be settled, or it may be one of the few that is genuinely yours to raise.
 
+If the user delegates a choice or has no preference, make a reasonable reversible
+decision and record it in Settled. Open is for a missing decision you cannot make
+from the brief and available evidence, not every choice the brief leaves to you.
+
 ## Settled
 
 ### <The decision, as a statement rather than a topic>

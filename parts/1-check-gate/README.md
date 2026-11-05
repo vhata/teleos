@@ -43,6 +43,8 @@ minute and a `check-slow` that does not, and say in part 4 which one gates what.
 Recipes in `stacks/` are hypothetical examples for projects using those stacks.
 Each gives you a file to add and commands to adapt to the tools you choose for your
 project. The assembler copies a recipe; it does not install or run these tools.
+When part 4 is installed, its startup procedure tells the agent to apply the copied
+recipe, record the real gate command and verify it with the first useful behavior.
 
 | File | For |
 |---|---|

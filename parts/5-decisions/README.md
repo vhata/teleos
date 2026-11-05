@@ -15,6 +15,11 @@ stops to ask whether it should. With it, both go away.
 An agent that finds its question already on that list knows it is not supposed to
 answer it alone, and knows that asking is not a failure.
 
+A delegated choice belongs in **Settled** once the agent has made it. For example,
+if the user wants a friendly tool and has no interface preference, the agent can
+choose a first interface, explain why and build it. Listing that choice as Open
+would hand back work the user already delegated.
+
 The settled decisions themselves are worth recording too, but they are the part most
 teams already do in some form, and they are not where the behaviour change comes
 from.
