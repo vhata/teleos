@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# Assemble a combination of scaffolding parts into a target repository.
+# See ASSEMBLY.md for what each part does and how to install by hand.
+
+set -euo pipefail
+
+KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TARGET=""
+PARTS=""
+STACK=""
+RESIDENT="AGENTS.md"
+FORCE=0
+DRY=0
+
+ALL_PARTS="1 2 3 4 5 6"
+SATELLITES="2 3 5 6"
+declare -a PART_NAME=(
+  [1]="check-gate" [2]="blocked-work" [3]="contracts"
+  [4]="agreements" [5]="decisions" [6]="feedback-channel"
+)
+declare -a PART_FILE=(
+  [2]="TODO.md" [3]="ARCHITECTURE.md" [5]="DECISIONS.md" [6]="FEEDBACK-LOG.md"
+)
+
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+note() { printf '  %s\n' "$*"; }
+
+usage() {
+  cat <<'USAGE'
+usage: assemble.sh --target DIR --parts LIST [--stack NAME] [options]
+
+  --target DIR     repository to install into (must exist)
+  --parts LIST     comma-separated, e.g. 1,2,4  (or "all")
+  --stack NAME     typescript-node | python | rust | go | generic-make
+                   required when part 1 is selected
+  --resident FILE  file the agent auto-loads (default: AGENTS.md)
+  --force          overwrite files that already exist
+  --dry-run        print what would happen, change nothing
+  --list           show the parts and exit
+
+parts:
+  1  check-gate        one command that decides done        (per stack)
+  2  blocked-work      TODO.md with Blocked by / Ready
+  3  contracts         ARCHITECTURE.md, seams and invariants
+  4  agreements        the resident block; carries the pointers
+  5  decisions         DECISIONS.md, settled / deferred / open
+  6  feedback-channel  FEEDBACK-LOG.md, for work a machine cannot judge
+
+Part 4 is the substrate: it is the only part placed in the auto-loaded file, and it
+carries the pointer lines that make the others visible. Installing satellites
+without it is allowed, and warned about, because the agent will not be told they
+exist.
+USAGE
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --target)   TARGET="${2:-}"; shift 2 ;;
+    --parts)    PARTS="${2:-}"; shift 2 ;;
+    --stack)    STACK="${2:-}"; shift 2 ;;
+    --resident) RESIDENT="${2:-}"; shift 2 ;;
+    --force)    FORCE=1; shift ;;
+    --dry-run)  DRY=1; shift ;;
+    --list|-l)  usage; exit 0 ;;
+    -h|--help)  usage; exit 0 ;;
+    *)          die "unknown argument: $1 (try --help)" ;;
+  esac
+done
+
+[ -n "$TARGET" ] || { usage >&2; die "--target is required"; }
+[ -n "$PARTS" ]  || { usage >&2; die "--parts is required"; }
+[ -d "$TARGET" ] || die "target directory does not exist: $TARGET"
+TARGET="$(cd "$TARGET" && pwd)"
+[ "$TARGET" != "$KIT" ] || die "refusing to install the kit into itself"
+
+if [ "$PARTS" = "all" ]; then
+  SELECTED="$ALL_PARTS"
+else
+  SELECTED="$(printf '%s' "$PARTS" | tr ',' ' ')"
+fi
+
+for p in $SELECTED; do
+  case " $ALL_PARTS " in *" $p "*) ;; *) die "no such part: $p (try --list)" ;; esac
+done
+
+has_part() { case " $SELECTED " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+
+if has_part 1; then
+  [ -n "$STACK" ] || die "part 1 needs --stack (typescript-node, python, rust, go, generic-make)"
+  [ -f "$KIT/parts/1-check-gate/stacks/$STACK.md" ] \
+    || die "no recipe for stack '$STACK'; see $KIT/parts/1-check-gate/stacks/"
+fi
+
+WARN_NO_RESIDENT=0
+if ! has_part 4; then
+  for p in $SATELLITES; do
+    if has_part "$p"; then WARN_NO_RESIDENT=1; fi
+  done
+fi
+
+install_file() {  # src dst
+  local src="$1" dst="$2"
+  if [ -e "$dst" ] && [ "$FORCE" -eq 0 ]; then
+    note "skip   $(basename "$dst")  (exists; --force to overwrite)"
+    return 1
+  fi
+  if [ "$DRY" -eq 1 ]; then note "would write $(basename "$dst")"; return 0; fi
+  cp "$src" "$dst"
+  note "write  $(basename "$dst")"
+}
+
+printf '\nassembling parts [%s] into %s\n\n' "$(echo "$SELECTED" | tr ' ' ',')" "$TARGET"
+
+# --- satellites -------------------------------------------------------------
+for p in $SATELLITES; do
+  has_part "$p" || continue
+  install_file "$KIT/parts/$p-${PART_NAME[$p]}/${PART_FILE[$p]}" "$TARGET/${PART_FILE[$p]}" || true
+done
+
+# --- part 4: resident block, with pointers for whatever was selected --------
+if has_part 4; then
+  tmp_p="$(mktemp)"; tmp_b="$(mktemp)"
+  trap 'rm -f "$tmp_p" "$tmp_b"' EXIT
+  for p in $SATELLITES; do
+    has_part "$p" || continue
+    cat "$KIT/parts/4-agreements/pointers/$p-${PART_NAME[$p]}.md" >> "$tmp_p"
+  done
+
+  if [ -s "$tmp_p" ]; then
+    awk -v f="$tmp_p" '
+      $0 == "<POINTERS>" {
+        print "Read these first:"; print ""
+        while ((getline line < f) > 0) print line
+        next
+      }
+      { print }
+    ' "$KIT/parts/4-agreements/agreements.md" > "$tmp_b"
+  else
+    grep -v '^<POINTERS>$' "$KIT/parts/4-agreements/agreements.md" > "$tmp_b"
+  fi
+
+  if [ "$DRY" -eq 1 ]; then
+    note "would add the agreements block to $RESIDENT"
+  elif [ -e "$TARGET/$RESIDENT" ]; then
+    if grep -q '^### Working agreements$' "$TARGET/$RESIDENT" && [ "$FORCE" -eq 0 ]; then
+      note "skip   $RESIDENT  (already has a Working agreements block)"
+    else
+      { printf '\n---\n\n'; cat "$tmp_b"; } >> "$TARGET/$RESIDENT"
+      note "append $RESIDENT  (agreements block added at the end)"
+    fi
+  else
+    cp "$tmp_b" "$TARGET/$RESIDENT"
+    note "write  $RESIDENT"
+  fi
+fi
+
+# --- part 1: the gate cannot be copied in safely, so hand over the recipe ---
+if has_part 1; then
+  if [ "$DRY" -eq 1 ]; then
+    note "would place the $STACK check-gate recipe in .scaffold/"
+  else
+    mkdir -p "$TARGET/.scaffold"
+    cp "$KIT/parts/1-check-gate/stacks/$STACK.md" "$TARGET/.scaffold/check-gate-$STACK.md"
+    cp "$KIT/parts/1-check-gate/observability.md" "$TARGET/.scaffold/observability.md"
+    note "write  .scaffold/check-gate-$STACK.md  (apply it by hand — see below)"
+  fi
+fi
+
+# --- manifest ---------------------------------------------------------------
+if [ "$DRY" -eq 0 ]; then
+  kit_commit="$(cd "$KIT" && git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  mkdir -p "$TARGET/.scaffold"
+  cat > "$TARGET/.scaffold/manifest" <<MANIFEST
+# written by assemble.sh; used by EXPERIMENTS.md to know what was installed
+installed=$(date +%Y-%m-%d)
+parts=$(echo "$SELECTED" | tr ' ' ',')
+stack=${STACK:-none}
+resident=$RESIDENT
+kit_commit=$kit_commit
+MANIFEST
+  note "write  .scaffold/manifest"
+fi
+
+# --- what the human still has to do ----------------------------------------
+printf '\nstill yours to do:\n\n'
+if [ "$WARN_NO_RESIDENT" -eq 1 ]; then
+  printf '  WARNING: satellites installed without part 4. Nothing tells the agent\n'
+  printf '           they exist, so they will sit unread. Add pointer lines by\n'
+  printf '           hand, or re-run with part 4 included.\n\n'
+fi
+if has_part 1; then
+  printf '  - Apply .scaffold/check-gate-%s.md. It is not applied automatically\n' "$STACK"
+  printf '    because it edits build files that are yours. Then break something on\n'
+  printf '    purpose and watch the gate go red.\n'
+fi
+printf '  - Fill in every <...> placeholder in the files just written. They are\n'
+printf '    prompts to you, not content: an agent will read leftover brackets as\n'
+printf '    real instructions and act on them.\n'
+printf '\n'
