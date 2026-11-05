@@ -24,8 +24,26 @@ With part 4 installed, the agent reads it during startup and applies it to your
 project's build configuration. This needs the product brief and existing files, so
 the copy step itself does not install dependencies or edit build files.
 
-Part 4 also installs `.scaffold/startup.md` and an MIT license template. Its resident
-instructions point to the startup procedure before any project placeholders.
+Part 4 also installs `.scaffold/startup.md`, `.scaffold/licensing.md` and the selected
+license template. Its resident instructions point to licensing and startup before
+any project placeholders.
+
+### Choosing a new project's license
+
+MIT is the default. Select another bundled license without an interactive prompt:
+
+    ./assemble.sh --target ../my-project --parts all --stack python --license Apache-2.0
+
+Supported identifiers are `MIT`, `Apache-2.0` and `BSD-3-Clause`. Their complete
+templates are bundled, so startup needs no network access to obtain license text.
+The assembler records the choice as `license=` in `.scaffold/manifest`. Omitting
+the flag preserves a saved choice; a manifest without that field uses MIT. An
+unsupported or malformed saved choice stops assembly before it writes files. An
+explicit `--license` replaces the saved selection.
+
+The selection governs new projects only. Existing license and copyright files are
+preserved even with `--force`. Without part 4, the choice is recorded but automatic
+license setup is not installed. Add part 4 when you want the agent to handle it.
 
 ## By hand
 
@@ -43,10 +61,11 @@ Four steps. The third is the one people skip.
 **2. Add the resident block.** Copy `parts/4-agreements/agreements.md` into
 `AGENTS.md`, or the file your agent loads automatically — appended if the file
 exists, as the whole file if it does not.
-Copy `parts/4-agreements/startup.md` and `parts/4-agreements/license-mit.txt` into
-`.scaffold/` under those same names. The resident block loads the startup guide.
-Record the selected `parts`, `stack` (or `none`) and `resident` in
-`.scaffold/manifest` as `key=value` lines.
+Copy `parts/4-agreements/startup.md`, `parts/4-agreements/licensing.md` and the
+selected license template into `.scaffold/` under those same names. The template
+filenames are listed in `licensing.md`. The resident block loads both guides.
+Record the selected `parts`, `stack` (or `none`), `resident` and `license` in
+`.scaffold/manifest` as `key=value` lines. Use `license=MIT` for the default.
 
 **3. Splice the pointers.** The block has a `{{POINTERS}}` line in it. Replace that
 line with `Read these first:`, a blank line, and the fragment from
@@ -76,10 +95,10 @@ need a question. The default workflow already permits local setup, checks and
 commits; publishing, deployment and other consequential actions still need the
 appropriate authorization.
 
-A brand-new project defaults to MIT under its owner's identity. Its first commit
-is the short product README and license; the second is the completed scaffold and
-gate setup. The first real behavior establishes meaningful tests, and subsequent
-implementation commits must pass the gate. Existing history, licenses, user work
+A brand-new project uses the saved license choice under its owner's identity. Its
+first commit is the short product README and license; the second is the completed
+scaffold and gate setup. The first real behavior establishes meaningful tests, and
+subsequent implementation commits must pass the gate. Existing history, licenses, user work
 and explicit project rules take precedence. No history is rewritten during startup.
 
 You can override these defaults in the resident file or in your request. You can
@@ -132,6 +151,11 @@ preserved. An older resident block without a startup pointer gets the startup
 instructions prepended, so the next agent session discovers setup without another
 prompt. Completed agreements are preserved, and repeated runs do not duplicate the
 startup instructions.
+
+Older installations with an MIT-only startup guide gain a licensing-guide pointer
+before that procedure. The saved selection overrides the old default without
+overwriting a customized startup guide. A changed selection installs its own
+template; older templates can remain alongside it and are not used for that choice.
 
 Pointers to newly added satellites still need adding when the resident block already
 exists. Add the new pointer line by hand, or let the agent do it:

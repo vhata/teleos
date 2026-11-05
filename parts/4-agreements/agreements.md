@@ -1,9 +1,10 @@
 ## Start here
 
-Read `.scaffold/startup.md` before asking setup questions or treating placeholders
-as requirements. Complete the scaffold from the user's product brief and the
-repository, then continue the requested work. This is the repository's local
-workflow; coordinating work or review does not require another workflow package.
+Read `.scaffold/licensing.md`, then `.scaffold/startup.md`, before asking setup
+questions or treating placeholders as requirements. Complete the scaffold from the
+user's product brief and the repository, then continue the requested work. This is
+the repository's local workflow; coordinating work or review does not require
+another workflow package.
 
 ## This project: `<name>`
 

@@ -60,8 +60,11 @@ and continues building. You do not need a setup preamble or a preference questio
 
 For a new project, the defaults are MIT licensing under the project owner's name,
 a first commit containing `README.md` and the license, and a second containing the
-completed scaffold and gate setup. Existing history, licensing and project rules
-are preserved. State an override when you want something different.
+completed scaffold and gate setup. Select a different bundled license at assembly
+time with `--license Apache-2.0` or `--license BSD-3-Clause`. The choice is saved in
+`.scaffold/manifest` and retained on later runs without the flag. The agent reads it
+without needing a license instruction in the product prompt. Existing history,
+licensing and project rules are preserved.
 
 Read `ASSEMBLY.md` for installation and upgrades, or `EXPERIMENTS.md` for measuring
 whether the parts help. Assembly checks run with `bash tests/assemble.sh`.

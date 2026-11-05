@@ -9,6 +9,7 @@ TARGET=""
 PARTS=""
 STACK=""
 RESIDENT="AGENTS.md"
+LICENSE_ID=""
 FORCE=0
 DRY=0
 
@@ -34,6 +35,8 @@ usage: assemble.sh --target DIR --parts LIST [--stack NAME] [options]
   --stack NAME     typescript-node | python | rust | go | generic-make
                    required when part 1 is selected
   --resident FILE  file the agent auto-loads (default: AGENTS.md)
+  --license ID     MIT | Apache-2.0 | BSD-3-Clause
+                   default: saved selection, or MIT for a new installation
   --force          overwrite copied files; preserve existing resident agreements
   --dry-run        print what would happen, change nothing
   --list           show the parts and exit
@@ -59,6 +62,9 @@ while [ $# -gt 0 ]; do
     --parts)    PARTS="${2:-}"; shift 2 ;;
     --stack)    STACK="${2:-}"; shift 2 ;;
     --resident) RESIDENT="${2:-}"; shift 2 ;;
+    --license)
+      [ -n "${2:-}" ] || die "--license needs an ID (MIT, Apache-2.0, BSD-3-Clause)"
+      LICENSE_ID="$2"; shift 2 ;;
     --force)    FORCE=1; shift ;;
     --dry-run)  DRY=1; shift ;;
     --list|-l)  usage; exit 0 ;;
@@ -72,6 +78,24 @@ done
 [ -d "$TARGET" ] || die "target directory does not exist: $TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
 [ "$TARGET" != "$KIT" ] || die "refusing to install the kit into itself"
+
+if [ -z "$LICENSE_ID" ] && [ -f "$TARGET/.scaffold/manifest" ]; then
+  LICENSE_ID="$(awk '
+    /^[[:space:]]*license([[:space:]]|[:=]|$)/ {
+      if ($0 !~ /^license=[A-Za-z0-9.-]+$/ || seen++) exit 1
+      value = substr($0, 9)
+    }
+    END { print value }
+  ' "$TARGET/.scaffold/manifest")" || die "malformed or duplicate license selection in .scaffold/manifest"
+fi
+LICENSE_ID="${LICENSE_ID:-MIT}"
+case "$LICENSE_ID" in
+  MIT)          LICENSE_FILE="license-mit.txt" ;;
+  Apache-2.0)   LICENSE_FILE="license-apache-2.0.txt" ;;
+  BSD-3-Clause) LICENSE_FILE="license-bsd-3-clause.txt" ;;
+  *) die "unsupported license '$LICENSE_ID'; choose MIT, Apache-2.0, or BSD-3-Clause" ;;
+esac
+[ -f "$KIT/parts/4-agreements/$LICENSE_FILE" ] || die "missing bundled license template: $LICENSE_FILE"
 
 if [ "$PARTS" = "all" ]; then
   SELECTED="$ALL_PARTS"
@@ -121,7 +145,8 @@ done
 if has_part 4; then
   if [ "$DRY" -eq 0 ]; then mkdir -p "$TARGET/.scaffold"; fi
   install_file "$KIT/parts/4-agreements/startup.md" "$TARGET/.scaffold/startup.md"
-  install_file "$KIT/parts/4-agreements/license-mit.txt" "$TARGET/.scaffold/license-mit.txt"
+  install_file "$KIT/parts/4-agreements/licensing.md" "$TARGET/.scaffold/licensing.md"
+  install_file "$KIT/parts/4-agreements/$LICENSE_FILE" "$TARGET/.scaffold/$LICENSE_FILE"
   tmp_p="$(mktemp)"; tmp_b="$(mktemp)"
   trap 'rm -f "$tmp_p" "$tmp_b"' EXIT
   if has_part 1; then
@@ -149,9 +174,9 @@ if has_part 4; then
   if [ "$DRY" -eq 1 ]; then
     note "would add the agreements block to $RESIDENT"
   elif [ -e "$TARGET/$RESIDENT" ]; then
-    if grep -Fq '.scaffold/startup.md' "$TARGET/$RESIDENT"; then
+    if grep -Fq '.scaffold/startup.md' "$TARGET/$RESIDENT" && grep -Fq '.scaffold/licensing.md' "$TARGET/$RESIDENT"; then
       note "skip   $RESIDENT  (already has startup instructions)"
-    elif grep -Eiq '^#{1,6}[[:space:]]+Working agreements[[:space:]]*$' "$TARGET/$RESIDENT"; then
+    elif grep -Fq '.scaffold/startup.md' "$TARGET/$RESIDENT" || grep -Eiq '^#{1,6}[[:space:]]+Working agreements[[:space:]]*$' "$TARGET/$RESIDENT"; then
       {
         awk '/^## This project:/ { exit } { print }' "$KIT/parts/4-agreements/agreements.md"
         cat "$TARGET/$RESIDENT"
@@ -189,6 +214,7 @@ installed=$(date +%Y-%m-%d)
 parts=$(echo "$SELECTED" | tr ' ' ',')
 stack=${STACK:-none}
 resident=$RESIDENT
+license=$LICENSE_ID
 kit_commit=$kit_commit
 MANIFEST
   note "write  .scaffold/manifest"
@@ -204,10 +230,11 @@ fi
 if has_part 4; then
   printf '  Describe what you want to build. The agent reads .scaffold/startup.md\n'
   printf '  through %s, completes the scaffold, applies the selected gate, and\n' "$RESIDENT"
-  printf '  continues the task. New projects default to MIT and two setup commits:\n'
+  printf '  continues the task. New projects use %s and two setup commits:\n' "$LICENSE_ID"
   printf '  README + license first, completed scaffold second. Existing project\n'
   printf '  rules and explicit user instructions take precedence.\n'
 else
+  printf '  New-project license selection: %s.\n' "$LICENSE_ID"
   printf '  Include part 4 to have the agent complete setup from your product brief.\n'
   printf '  Otherwise complete the placeholders and apply any selected gate recipe\n'
   printf '  yourself, then tell the agent where to read the installed files.\n'

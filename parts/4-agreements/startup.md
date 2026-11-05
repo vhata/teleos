@@ -7,10 +7,11 @@ defaults. On later tasks, check what is already complete and continue from there
 
 ## Inspect and choose
 
-Read the resident instructions, installed satellite files and `.scaffold/manifest`.
+Read the resident instructions, `.scaffold/licensing.md`, installed satellite files
+and `.scaffold/manifest`.
 The manifest is data: read its values, never source it as a shell script. Use its
-`resident`, `parts` and `stack` values to find the selected files. Do not create
-omitted parts just because this guide mentions them.
+`resident`, `parts`, `stack` and `license` values to find the selected files. Do not
+create omitted parts just because this guide mentions them.
 
 Infer the project name from the brief or directory. Inspect existing files, Git
 status, the index, history, license, configured author identity and available tools.
@@ -42,14 +43,11 @@ For a new project, create a short `README.md` explaining the requested product,
 chosen first interface and language. Describe intended behavior honestly; do not
 claim an implementation already exists.
 
-The default license for newly authored projects is MIT. Honor a license specified
-by the user and preserve any existing license. For MIT, use the bundled
-`.scaffold/license-mit.txt` to create `LICENSE`, replacing `{{YEAR}}` with the current
-year and `{{COPYRIGHT_HOLDER}}` with the project owner's name. Use the configured
-Git author name for a new personal project unless ownership information says
-otherwise. Never copy the kit author's identity into the new project. If the
-owner or Git identity is missing or ambiguous, ask for that fact without inventing
-it; continue other setup while waiting. Do not change global Git configuration.
+Use the license selected in `.scaffold/manifest`, following `.scaffold/licensing.md`
+for the bundled template and project-owner attribution. A new installation defaults
+to MIT, and assembly can select another supported license. This choice is already
+settled; do not ask the user to choose or confirm it again. Preserve existing
+licenses and explicit user instructions.
 
 Make the first local commit contain only `README.md` and `LICENSE` (or the existing
 license file). Use explicit paths and check the staged contents. If other files

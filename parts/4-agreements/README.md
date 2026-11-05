@@ -4,8 +4,9 @@
 
 **Installs as:** a block inside `AGENTS.md`, or whatever file your agent loads
 without being told. Not a separate file.
-Also installs `.scaffold/startup.md` and `.scaffold/license-mit.txt`, which the
-resident block discovers before using the project placeholders.
+Also installs `.scaffold/startup.md`, `.scaffold/licensing.md` and the selected
+license template, which the resident block discovers before using the project
+placeholders.
 
 ## Why it cannot be a separate file
 
@@ -60,5 +61,6 @@ the initial product prompt does not need to request it.
 
 The startup guide handles Git's empty-history state, keeps pre-existing staged
 files out of the first commit, and uses the project's own author identity. New
-projects default to MIT; existing code is never relicensed by this default. A
-reusable MIT template supplies the text without supplying an author's name.
+projects default to MIT, or use the `--license` choice saved during assembly.
+Existing code is never relicensed by this setting. Bundled templates supply the
+text with project-owner placeholders, so license setup stays offline.
