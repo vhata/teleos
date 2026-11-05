@@ -1,9 +1,9 @@
-## This project: <name>
+## This project: `<name>`
 
 <One paragraph: what this is, who uses it, what it talks to. Enough that someone who
 has never opened the repo knows what they are looking at.>
 
-<POINTERS>
+{{POINTERS}}
 
 ### Working agreements
 

@@ -38,7 +38,7 @@ what it may not.>
 <Properties that hold across the whole system. These are the unguessable part. Each
 one: the property, why it exists, and the test that enforces it if there is one.>
 
-- **<Property>.** <Why. What would break without it. Enforced by `<test>`, or: not
+- **`<property>`.** <Why. What would break without it. Enforced by `<test>`, or: not
   currently tested.>
 
 ## Known rough edges

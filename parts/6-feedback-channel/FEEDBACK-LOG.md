@@ -32,12 +32,12 @@ work.>
 
 ## Rounds
 
-### <YYYY-MM-DD>: <reviewer>
+### `<YYYY-MM-DD>`: `<reviewer>`
 
 <Conditions: anything that might explain a result. Which build, what they were
 doing, how long they sat with it, anything that went wrong.>
 
-| <Item> | <What they noticed> | <What was actually there> | <Their words> | <Rating> | Notes |
+| `<item>` | `<what they noticed>` | `<what was actually there>` | `<their words>` | `<rating>` | Notes |
 |---|---|---|---|---|---|
 | | | | | | |
 
@@ -51,9 +51,9 @@ useful entry.>
 
 ---
 
-### <YYYY-MM-DD>: <reviewer>
+### `<YYYY-MM-DD>`: `<reviewer>`
 
-| <Item> | <What they noticed> | <What was actually there> | <Their words> | <Rating> | Notes |
+| `<item>` | `<what they noticed>` | `<what was actually there>` | `<their words>` | `<rating>` | Notes |
 |---|---|---|---|---|---|
 | | | | | | |
 

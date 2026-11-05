@@ -40,10 +40,10 @@ Three steps. The third is the one people skip.
 `AGENTS.md`, or the file your agent loads automatically — appended if the file
 exists, as the whole file if it does not.
 
-**3. Splice the pointers.** The block has a `<POINTERS>` line in it. Replace that
+**3. Splice the pointers.** The block has a `{{POINTERS}}` line in it. Replace that
 line with `Read these first:`, a blank line, and the fragment from
 `parts/4-agreements/pointers/` for each satellite you installed. If you installed
-none, delete the `<POINTERS>` line.
+none, delete the `{{POINTERS}}` line.
 
 Step 3 is what makes the other files visible. Skip it and you have a repo full of
 documents the agent has never been told to open.
@@ -83,7 +83,7 @@ adding one. This is why one template per stack beats one template for everything
 directory when you start work. Include hidden files such as `.scaffold/`, but leave
 out any `.git/` directory so the new project starts with its own history.
 
-**4. Keep a `<POINTERS>`-equivalent habit.** When you add a satellite to the
+**4. Keep a `{{POINTERS}}`-equivalent habit.** When you add a satellite to the
 template later, add its pointer line in the same commit.
 
 ### One template or several

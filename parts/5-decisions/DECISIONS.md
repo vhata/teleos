@@ -10,7 +10,7 @@ already be settled, or it may be one of the few that is genuinely yours to raise
 
 ### <The decision, as a statement rather than a topic>
 
-<Date.> <What was chosen, and what it was chosen over. The reason, in a sentence or
+`<date>` <What was chosen, and what it was chosen over. The reason, in a sentence or
 two — the reason is the part that stops it being re-litigated. If it has since been
 revisited, add a dated note here rather than rewriting history.>
 

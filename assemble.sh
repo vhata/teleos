@@ -128,7 +128,7 @@ if has_part 4; then
 
   if [ -s "$tmp_p" ]; then
     awk -v f="$tmp_p" '
-      $0 == "<POINTERS>" {
+      $0 == "{{POINTERS}}" {
         print "Read these first:"; print ""
         while ((getline line < f) > 0) print line
         next
@@ -136,7 +136,7 @@ if has_part 4; then
       { print }
     ' "$KIT/parts/4-agreements/agreements.md" > "$tmp_b"
   else
-    grep -v '^<POINTERS>$' "$KIT/parts/4-agreements/agreements.md" > "$tmp_b"
+    grep -v '^{{POINTERS}}$' "$KIT/parts/4-agreements/agreements.md" > "$tmp_b"
   fi
 
   if [ "$DRY" -eq 1 ]; then
