@@ -2,7 +2,7 @@
 
 **Answers:** *How does human judgement get back in without ending the session?*
 
-**Installs as:** `FEEDBACK-LOG.md` at the repo root, plus a pointer line in part 4.
+**Installs as:** `docs/FEEDBACK-LOG.md`, plus a pointer line in part 4.
 
 **Install when:** the work has a part a machine cannot judge. See
 `parts/1-check-gate/observability.md` for how to tell. On fully checkable work this

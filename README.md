@@ -17,9 +17,9 @@ add a third, and see what changed.
 
 Teleos contains the templates, instructions and assembly script needed to use the
 parts. Assembly works offline from a local copy, with Bash 3.2 or newer and standard
-command-line utilities. Git is optional and only records the kit revision in the
-installation manifest. There is no account, hosted service or companion project to
-set up.
+command-line utilities. In an existing Git repository it commits the installation
+by default; `--no-commit` leaves the changes uncommitted. A plain directory stays
+outside Git. There is no account, hosted service or companion project to set up.
 
 The stack recipes are hypothetical examples for projects using those tools. Choose
 and adapt a recipe to your project's existing checks.
@@ -31,12 +31,12 @@ whether they help on your own work.
 
 | Part | Answers | Form |
 |---|---|---|
-| `1-check-gate` | Is this done? | a script entry, per stack |
+| `1-check-gate` | Is this done? | `docs/CHECK-GATE.md`, then a gate command |
 | `2-blocked-work` | What do I do with what I cannot resolve? | `TODO.md` |
-| `3-contracts` | What shape must this be? | `ARCHITECTURE.md` |
+| `3-contracts` | What shape must this be? | `docs/ARCHITECTURE.md` |
 | `4-agreements` | Am I allowed? | a block inside `AGENTS.md` |
-| `5-decisions` | Should I be doing this at all? | `DECISIONS.md` |
-| `6-feedback-channel` | How does human judgement get back in? | `FEEDBACK-LOG.md` |
+| `5-decisions` | Should I be doing this at all? | `docs/DECISIONS.md` |
+| `6-feedback-channel` | How does human judgement get back in? | `docs/FEEDBACK-LOG.md` |
 
 Part 4 is the substrate. It is the only one that goes in the file an agent reads
 automatically, and it carries the pointer lines that make the other parts visible at
@@ -49,25 +49,37 @@ audible, or judged by taste. See `parts/1-check-gate/README.md` for how to tell.
 
     ./assemble.sh --target ../my-project --stack python --parts 1,2,4
 
+The installer creates `LICENSE` immediately and adds `/.scaffold/` to `.gitignore`.
+It uses the target's configured Git author name for copyright attribution, or the
+global Git name in a plain directory. Use `--author "Your Name"` to supply it
+explicitly, including when Git is unavailable. An existing license is an error,
+even with `--force`.
+
 Then start an agent in that directory and describe the product you want. For example:
 
 > Build a Python tool for solving number-substitution puzzles. I do not know which
 > interface it should have; make it friendly to use.
 
-Part 4 tells the agent to read the bundled startup procedure. It chooses reversible
-defaults from your brief, fills the scaffold, applies the selected check-gate recipe
-and continues building. You do not need a setup preamble or a preference questionnaire.
+Part 4 tells the agent to read `docs/STARTUP.md`. It chooses reversible defaults from
+your brief, fills the scaffold, applies the check gate and continues building. If
+you omit `--stack`, `docs/CHECK-GATE.md` tells the agent to choose the stack and
+supply appropriate commands. You do not need a setup preamble or a preference
+questionnaire.
 
-For a new project, the defaults are MIT licensing under the project owner's name,
-a first commit containing `README.md` and the license, and a second containing the
-completed scaffold and gate setup. Select a different bundled license at assembly
-time with `--license Apache-2.0` or `--license BSD-3-Clause`. The choice is saved in
-`.scaffold/manifest` and retained on later runs without the flag. The agent reads it
-without needing a license instruction in the product prompt. Existing history,
-licensing and project rules are preserved.
+MIT is the default. Select another bundled license with `--license Apache-2.0` or
+`--license BSD-3-Clause`. Installation commits include the license, `.gitignore`
+and the tracked scaffold files. `.scaffold/` holds local installation metadata and
+is ignored; the startup and gate instructions remain in tracked `docs/` files so
+they are available in a clone. Existing history and unrelated work are preserved.
 
 Read `ASSEMBLY.md` for installation and upgrades, or `EXPERIMENTS.md` for measuring
-whether the parts help. Assembly checks run with `bash tests/assemble.sh`.
+whether the parts help. The integration tests require Git and Python 3.12, using
+only its standard library:
+
+    PYTHON=python3.12 bash tests/assemble.sh
+
+Set `PYTHON` to an existing Python 3.12 virtualenv interpreter if needed. These are
+test prerequisites; the installer itself still uses Bash and standard utilities.
 
 ## Licence
 

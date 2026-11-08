@@ -4,9 +4,9 @@
 
 **Installs as:** a block inside `AGENTS.md`, or whatever file your agent loads
 without being told. Not a separate file.
-Also installs `.scaffold/startup.md`, `.scaffold/licensing.md` and the selected
-license template, which the resident block discovers before using the project
-placeholders.
+Also installs the tracked `docs/STARTUP.md` guide, which the resident block
+discovers before using the project placeholders. Required instructions remain
+available in a clone without ignored `.scaffold/` metadata.
 
 ## Why it cannot be a separate file
 
@@ -26,9 +26,9 @@ That means two things when you install another part:
 
 `agreements.md` is the template. Five things, in this order:
 
-- **Startup** — complete the scaffold from the product brief, establish a new
-  project's first two commits and apply any installed gate recipe, then continue
-  building. Existing project rules and user choices take precedence.
+- **Startup** — complete the scaffold from the product brief, continue the
+  repository's actual history and apply any installed gate instructions, then
+  continue building. Existing project rules and user choices take precedence.
 - **Orientation** — what this project is, in two or three sentences, and which
   satellite files to read first. This is the pointer harness.
 - **Decision authority** — make delegated reversible choices and proceed; local
@@ -59,8 +59,7 @@ the repository. It records genuine choices and checks, removes unused examples a
 keeps the concrete startup and working rules. You can fill these in yourself, but
 the initial product prompt does not need to request it.
 
-The startup guide handles Git's empty-history state, keeps pre-existing staged
-files out of the first commit, and uses the project's own author identity. New
-projects default to MIT, or use the `--license` choice saved during assembly.
-Existing code is never relicensed by this setting. Bundled templates supply the
-text with project-owner placeholders, so license setup stays offline.
+The assembler has already rendered `LICENSE` under the selected owner's name and
+usually committed its additions. The startup guide preserves that license and
+continues existing history. It also handles a project with no commits, without
+including unrelated staged files or ignored `.scaffold/` metadata in setup commits.

@@ -1,84 +1,127 @@
 #!/usr/bin/env bash
-# Assemble a combination of scaffolding parts into a target repository.
-# See ASSEMBLY.md for what each part does and how to install by hand.
-
+# Assemble local project instructions. See ASSEMBLY.md for the installation contract.
 set -euo pipefail
 
-KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TARGET=""
-PARTS=""
-STACK=""
-RESIDENT="AGENTS.md"
-LICENSE_ID=""
-FORCE=0
-DRY=0
-
+KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+TARGET="" PARTS="" STACK="" RESIDENT="AGENTS.md" LICENSE_ID="" COPYRIGHT_HOLDER=""
+FORCE=0 DRY=0 AUTO_COMMIT=1 OWN_REPO=0 COMMIT=0
 ALL_PARTS="1 2 3 4 5 6"
 SATELLITES="2 3 5 6"
-declare -a PART_NAME=(
-  [1]="check-gate" [2]="blocked-work" [3]="contracts"
-  [4]="agreements" [5]="decisions" [6]="feedback-channel"
-)
-declare -a PART_FILE=(
-  [2]="TODO.md" [3]="ARCHITECTURE.md" [5]="DECISIONS.md" [6]="FEEDBACK-LOG.md"
-)
+declare -a PART_NAME=([1]="check-gate" [2]="blocked-work" [3]="contracts" [4]="agreements" [5]="decisions" [6]="feedback-channel")
+declare -a PART_FILE=([2]="TODO.md" [3]="ARCHITECTURE.md" [5]="DECISIONS.md" [6]="FEEDBACK-LOG.md")
+declare -a PART_DEST=([2]="TODO.md" [3]="docs/ARCHITECTURE.md" [5]="docs/DECISIONS.md" [6]="docs/FEEDBACK-LOG.md")
+declare -a WRITES=() DELETES=() COMMIT_FILES=() CHECK_FILES=()
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 note() { printf '  %s\n' "$*"; }
-
 usage() {
   cat <<'USAGE'
-usage: assemble.sh --target DIR --parts LIST [--stack NAME] [options]
+usage: assemble.sh --target DIR --parts LIST [options]
 
-  --target DIR     repository to install into (must exist)
-  --parts LIST     comma-separated, e.g. 1,2,4  (or "all")
+  --target DIR     directory to install into (must exist)
+  --parts LIST     comma-separated, e.g. 1,2,4 (or "all")
   --stack NAME     typescript-node | python | rust | go | generic-make
-                   required when part 1 is selected
-  --resident FILE  file the agent auto-loads (default: AGENTS.md)
-  --license ID     MIT | Apache-2.0 | BSD-3-Clause
-                   default: saved selection, or MIT for a new installation
-  --force          overwrite copied files; preserve existing resident agreements
-  --dry-run        print what would happen, change nothing
-  --list           show the parts and exit
+                   optional: without it, the agent chooses the gate commands
+  --resident FILE  repository-relative agent instruction file (default: AGENTS.md)
+  --license ID     MIT | Apache-2.0 | BSD-3-Clause (default: saved choice or MIT)
+  --author NAME    copyright holder (default: target/global Git user.name)
+  --no-commit      leave changes uncommitted in an existing Git repository
+  --force          replace copied files; never replace an existing license
+  --dry-run        show planned changes and commit, without writing anything
+  --list, --help   show this help
 
 parts:
-  1  check-gate        one command that decides done        (per stack)
-  2  blocked-work      TODO.md with Blocked by / Ready
-  3  contracts         ARCHITECTURE.md, seams and invariants
-  4  agreements        the resident block; carries the pointers
-  5  decisions         DECISIONS.md, settled / deferred / open
-  6  feedback-channel  FEEDBACK-LOG.md, for work a machine cannot judge
+  1  check-gate        docs/CHECK-GATE.md and docs/OBSERVABILITY.md
+  2  blocked-work      TODO.md
+  3  contracts         docs/ARCHITECTURE.md
+  4  agreements        resident instructions and docs/STARTUP.md
+  5  decisions         docs/DECISIONS.md
+  6  feedback-channel  docs/FEEDBACK-LOG.md
 
-Part 4 is the substrate: it is the only part placed in the auto-loaded file, and it
-carries the pointer lines that make the others visible. Installing satellites
-without it is allowed, and warned about, because the agent will not be told they
-exist.
+Every installation creates LICENSE and adds /.scaffold/ to .gitignore.
+An existing root license is an error, including with --force. Existing Git
+repositories get a local setup commit by default; plain directories stay
+uncommitted. Include part 4 to make the installed instructions discoverable.
 USAGE
 }
-
+value_required() { [ -n "${2:-}" ] || die "$1 needs a value"; }
 while [ $# -gt 0 ]; do
   case "$1" in
-    --target)   TARGET="${2:-}"; shift 2 ;;
-    --parts)    PARTS="${2:-}"; shift 2 ;;
-    --stack)    STACK="${2:-}"; shift 2 ;;
-    --resident) RESIDENT="${2:-}"; shift 2 ;;
-    --license)
-      [ -n "${2:-}" ] || die "--license needs an ID (MIT, Apache-2.0, BSD-3-Clause)"
-      LICENSE_ID="$2"; shift 2 ;;
-    --force)    FORCE=1; shift ;;
-    --dry-run)  DRY=1; shift ;;
-    --list|-l)  usage; exit 0 ;;
-    -h|--help)  usage; exit 0 ;;
-    *)          die "unknown argument: $1 (try --help)" ;;
+    --target) value_required "$@"; TARGET="$2"; shift 2 ;;
+    --parts) value_required "$@"; PARTS="$2"; shift 2 ;;
+    --stack) value_required "$@"; STACK="$2"; shift 2 ;;
+    --resident) value_required "$@"; RESIDENT="$2"; shift 2 ;;
+    --license) value_required "$@"; LICENSE_ID="$2"; shift 2 ;;
+    --author) value_required "$@"; COPYRIGHT_HOLDER="$2"; shift 2 ;;
+    --no-commit) AUTO_COMMIT=0; shift ;;
+    --force) FORCE=1; shift ;;
+    --dry-run) DRY=1; shift ;;
+    --list|-l|--help|-h) usage; exit 0 ;;
+    *) die "unknown argument: $1 (try --help)" ;;
   esac
 done
-
-[ -n "$TARGET" ] || { usage >&2; die "--target is required"; }
-[ -n "$PARTS" ]  || { usage >&2; die "--parts is required"; }
+[ -n "$TARGET" ] || die "--target is required"
+[ -n "$PARTS" ] || die "--parts is required"
 [ -d "$TARGET" ] || die "target directory does not exist: $TARGET"
-TARGET="$(cd "$TARGET" && pwd)"
+TARGET="$(cd "$TARGET" && pwd -P)"
 [ "$TARGET" != "$KIT" ] || die "refusing to install the kit into itself"
 
+# Never inherit Git selectors for another checkout, index, or configuration.
+git_at() (
+  local directory="$1" variable pathspecs=--literal-pathspecs
+  shift
+  for variable in ${!GIT_@}; do unset "$variable"; done
+  # check-ignore takes literal filenames itself and rejects pathspec magic.
+  if [ "$1" = check-ignore ]; then pathspecs=--no-literal-pathspecs; fi
+  git -C "$directory" --no-optional-locks "$pathspecs" "$@"
+)
+if command -v git >/dev/null 2>&1; then
+  [ "$(git_at "$TARGET" rev-parse --is-bare-repository 2>/dev/null || true)" != true ] || die "target is a bare Git repository"
+  if [ "$(git_at "$TARGET" rev-parse --is-inside-work-tree 2>/dev/null || true)" = true ]; then
+    git_top="$(git_at "$TARGET" rev-parse --show-toplevel)"
+    if [ "$(cd "$git_top" && pwd -P)" = "$TARGET" ]; then OWN_REPO=1; fi
+  fi
+elif [ -e "$TARGET/.git" ] || [ -L "$TARGET/.git" ]; then
+  die "Git is required to install into this repository"
+fi
+if [ "$OWN_REPO" -eq 1 ] && [ "$AUTO_COMMIT" -eq 1 ]; then COMMIT=1; fi
+
+# Conventional root license files, including broken symlinks, are never replaced.
+shopt -s nullglob
+for path in "$TARGET"/*; do
+  name="$(printf '%s' "${path##*/}" | tr '[:upper:]' '[:lower:]')"
+  case "$name" in
+    license|licence|copying|license.*|licence.*|copying.*|license-*|licence-*|copying-*|licenses|licences)
+      die "existing license: ${path##*/}; installation has made no changes" ;;
+  esac
+done
+shopt -u nullglob
+
+# Managed files and their parents must remain inside the target.
+safe_path() {
+  local relative="$1" rest current component
+  case "$relative" in
+    ''|/*|*/|.|..|./*|../*|*/./*|*/../*|*/.|*/..|*$'\n'*|*$'\r'*) die "invalid managed path: $relative" ;;
+  esac
+  case "$(printf '%s' "$relative" | tr '[:upper:]' '[:lower:]')" in .git|.git/*|*/.git|*/.git/*) die "managed path enters Git metadata: $relative" ;; esac
+  rest="$relative"; current="$TARGET"
+  while [[ "$rest" == */* ]]; do
+    component="${rest%%/*}"; rest="${rest#*/}"
+    [ -n "$component" ] || die "invalid managed path: $relative"
+    current="$current/$component"
+    [ ! -L "$current" ] || die "managed parent is a symlink: $relative"
+    [ ! -e "$current" ] || [ -d "$current" ] || die "managed parent is not a directory: $relative"
+  done
+  [ ! -L "$TARGET/$relative" ] || die "managed path is a symlink: $relative"
+  [ ! -e "$TARGET/$relative" ] || [ -f "$TARGET/$relative" ] || die "managed path is not a regular file: $relative"
+}
+safe_path "$RESIDENT"
+case "$(printf '%s' "$RESIDENT" | tr '[:upper:]' '[:lower:]')" in
+  license|.gitignore|.scaffold|.scaffold/*|docs|todo.md|docs/architecture.md|docs/decisions.md|docs/feedback-log.md|docs/startup.md|docs/check-gate.md|docs/observability.md)
+    die "resident path conflicts with another managed file: $RESIDENT" ;;
+esac
+safe_path .scaffold/manifest
+safe_path .gitignore
 if [ -z "$LICENSE_ID" ] && [ -f "$TARGET/.scaffold/manifest" ]; then
   LICENSE_ID="$(awk '
     /^[[:space:]]*license([[:space:]]|[:=]|$)/ {
@@ -90,153 +133,234 @@ if [ -z "$LICENSE_ID" ] && [ -f "$TARGET/.scaffold/manifest" ]; then
 fi
 LICENSE_ID="${LICENSE_ID:-MIT}"
 case "$LICENSE_ID" in
-  MIT)          LICENSE_FILE="license-mit.txt" ;;
-  Apache-2.0)   LICENSE_FILE="license-apache-2.0.txt" ;;
+  MIT) LICENSE_FILE="license-mit.txt" ;;
+  Apache-2.0) LICENSE_FILE="license-apache-2.0.txt" ;;
   BSD-3-Clause) LICENSE_FILE="license-bsd-3-clause.txt" ;;
   *) die "unsupported license '$LICENSE_ID'; choose MIT, Apache-2.0, or BSD-3-Clause" ;;
 esac
-[ -f "$KIT/parts/4-agreements/$LICENSE_FILE" ] || die "missing bundled license template: $LICENSE_FILE"
-
-if [ "$PARTS" = "all" ]; then
-  SELECTED="$ALL_PARTS"
-else
-  SELECTED="$(printf '%s' "$PARTS" | tr ',' ' ')"
-fi
-
-for p in $SELECTED; do
-  case " $ALL_PARTS " in *" $p "*) ;; *) die "no such part: $p (try --list)" ;; esac
+if [ "$PARTS" = all ]; then SELECTED="$ALL_PARTS"; else SELECTED="$(printf '%s' "$PARTS" | tr ',' ' ')"; fi
+[ -n "${SELECTED// /}" ] || die "select at least one part"
+for part in $SELECTED; do
+  case " $ALL_PARTS " in *" $part "*) ;; *) die "no such part: $part (try --list)" ;; esac
 done
-
 has_part() { case " $SELECTED " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+case "$STACK" in ''|typescript-node|python|rust|go|generic-make) ;; *) die "unsupported stack: $STACK" ;; esac
 
-if has_part 1; then
-  [ -n "$STACK" ] || die "part 1 needs --stack (typescript-node, python, rust, go, generic-make)"
-  [ -f "$KIT/parts/1-check-gate/stacks/$STACK.md" ] \
-    || die "no recipe for stack '$STACK'; see $KIT/parts/1-check-gate/stacks/"
+if [ -z "$COPYRIGHT_HOLDER" ] && command -v git >/dev/null 2>&1; then
+  if [ "$OWN_REPO" -eq 1 ]; then COPYRIGHT_HOLDER="$(git_at "$TARGET" config user.name || true)"
+  else COPYRIGHT_HOLDER="$(git_at "$TARGET" config --global user.name || true)"; fi
 fi
-
-WARN_NO_RESIDENT=0
-if ! has_part 4; then
-  for p in $SATELLITES; do
-    if has_part "$p"; then WARN_NO_RESIDENT=1; fi
+case "$COPYRIGHT_HOLDER" in *[![:space:]]*) ;; *) die "copyright holder is missing; supply --author NAME or configure Git user.name" ;; esac
+case "$COPYRIGHT_HOLDER" in *$'\n'*|*$'\r'*) die "copyright holder must be a single line" ;; esac
+if [ "$OWN_REPO" -eq 1 ]; then
+  tracked_helpers="$(git_at "$TARGET" ls-files -- .scaffold)"
+  if git_at "$TARGET" rev-parse --verify HEAD >/dev/null 2>&1; then
+    tracked_helpers="$tracked_helpers$(git_at "$TARGET" ls-tree -r --name-only HEAD -- .scaffold)"
+  fi
+  [ -z "$tracked_helpers" ] || die ".scaffold is already tracked; an ignore rule cannot untrack it. Resolve that first."
+fi
+if [ "$COMMIT" -eq 1 ]; then
+  git_at "$TARGET" symbolic-ref -q HEAD >/dev/null || die "target has a detached HEAD; use --no-commit or select a branch"
+  if ! git_at "$TARGET" var GIT_AUTHOR_IDENT >/dev/null 2>&1 || ! git_at "$TARGET" var GIT_COMMITTER_IDENT >/dev/null 2>&1; then
+    die "configure the target Git author/email, or use --no-commit"
+  fi
+  for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply; do
+    state_path="$(git_at "$TARGET" rev-parse --git-path "$state")"
+    case "$state_path" in /*) ;; *) state_path="$TARGET/$state_path" ;; esac
+    [ ! -e "$state_path" ] || die "target has an unfinished Git operation; finish it or use --no-commit"
   done
 fi
 
-install_file() {  # src dst
-  local src="$1" dst="$2"
-  if [ -e "$dst" ] && [ "$FORCE" -eq 0 ]; then
-    note "skip   $(basename "$dst")  (exists; --force to overwrite)"
-    return 0
-  fi
-  if [ "$DRY" -eq 1 ]; then note "would write $(basename "$dst")"; return 0; fi
-  cp "$src" "$dst"
-  note "write  $(basename "$dst")"
+# Prepare outputs first so validation failures leave the target untouched.
+STAGING="$(mktemp -d)"
+trap 'rm -rf "$STAGING"' EXIT
+OUTPUT="$STAGING/output"
+mkdir "$OUTPUT"
+plan_copy() {
+  local source="$1" destination="$2"
+  safe_path "$destination"
+  case "$destination" in .scaffold/*) ;; *) CHECK_FILES+=("$destination") ;; esac
+  mkdir -p "$OUTPUT/$(dirname "$destination")"
+  cp "$source" "$OUTPUT/$destination"
+  if [ -f "$TARGET/$destination" ] && cmp -s "$OUTPUT/$destination" "$TARGET/$destination"; then return; fi
+  WRITES+=("$destination")
+  case "$destination" in .scaffold/*) ;; *) COMMIT_FILES+=("$destination") ;; esac
 }
-
-printf '\nassembling parts [%s] into %s\n\n' "$(echo "$SELECTED" | tr ' ' ',')" "$TARGET"
-
-# --- satellites -------------------------------------------------------------
-for p in $SATELLITES; do
-  has_part "$p" || continue
-  install_file "$KIT/parts/$p-${PART_NAME[$p]}/${PART_FILE[$p]}" "$TARGET/${PART_FILE[$p]}"
+plan_template() {
+  local source="$1" destination="$2"
+  safe_path "$destination"
+  CHECK_FILES+=("$destination")
+  if [ -f "$TARGET/$destination" ] && [ "$FORCE" -eq 0 ]; then note "skip   $destination (exists; --force to replace)"
+  else plan_copy "$source" "$destination"; fi
+}
+TELEOS_COPYRIGHT_HOLDER="$COPYRIGHT_HOLDER" TELEOS_COPYRIGHT_YEAR="$(date +%Y)" awk '
+  function replace_literal(text, token, value, at, result) {
+    result = ""
+    while ((at = index(text, token)) > 0) {
+      result = result substr(text, 1, at - 1) value
+      text = substr(text, at + length(token))
+    }
+    return result text
+  }
+  { print replace_literal(replace_literal($0, "{{YEAR}}", ENVIRON["TELEOS_COPYRIGHT_YEAR"]), "{{COPYRIGHT_HOLDER}}", ENVIRON["TELEOS_COPYRIGHT_HOLDER"]) }
+' "$KIT/parts/4-agreements/$LICENSE_FILE" > "$STAGING/license-rendered"
+plan_copy "$STAGING/license-rendered" LICENSE
+for part in $SATELLITES; do
+  has_part "$part" || continue
+  destination="${PART_DEST[$part]}"
+  if [ "$part" != 2 ] && { [ -e "$TARGET/${PART_FILE[$part]}" ] || [ -L "$TARGET/${PART_FILE[$part]}" ]; }; then
+    safe_path "${PART_FILE[$part]}"
+    [ ! -e "$TARGET/$destination" ] && [ ! -L "$TARGET/$destination" ] || die "both ${PART_FILE[$part]} and $destination exist; resolve the conflict first"
+    plan_copy "$TARGET/${PART_FILE[$part]}" "$destination"
+    DELETES+=("${PART_FILE[$part]}")
+    COMMIT_FILES+=("${PART_FILE[$part]}")
+    CHECK_FILES+=("${PART_FILE[$part]}")
+  else plan_template "$KIT/parts/$part-${PART_NAME[$part]}/${PART_FILE[$part]}" "$destination"; fi
 done
-
-# --- part 4: resident block, with pointers for whatever was selected --------
-if has_part 4; then
-  if [ "$DRY" -eq 0 ]; then mkdir -p "$TARGET/.scaffold"; fi
-  install_file "$KIT/parts/4-agreements/startup.md" "$TARGET/.scaffold/startup.md"
-  install_file "$KIT/parts/4-agreements/licensing.md" "$TARGET/.scaffold/licensing.md"
-  install_file "$KIT/parts/4-agreements/$LICENSE_FILE" "$TARGET/.scaffold/$LICENSE_FILE"
-  tmp_p="$(mktemp)"; tmp_b="$(mktemp)"
-  trap 'rm -f "$tmp_p" "$tmp_b"' EXIT
-  if has_part 1; then
-    # shellcheck disable=SC2016 # Markdown backticks are literal.
-    printf -- '- `.scaffold/check-gate-%s.md` — apply this recipe during startup and record the gate command.\n' "$STACK" >> "$tmp_p"
-  fi
-  for p in $SATELLITES; do
-    has_part "$p" || continue
-    cat "$KIT/parts/4-agreements/pointers/$p-${PART_NAME[$p]}.md" >> "$tmp_p"
-  done
-
-  if [ -s "$tmp_p" ]; then
-    awk -v f="$tmp_p" '
-      $0 == "{{POINTERS}}" {
-        print "Read these first:"; print ""
-        while ((getline line < f) > 0) print line
-        next
-      }
-      { print }
-    ' "$KIT/parts/4-agreements/agreements.md" > "$tmp_b"
-  else
-    grep -v '^{{POINTERS}}$' "$KIT/parts/4-agreements/agreements.md" > "$tmp_b"
-  fi
-
-  if [ "$DRY" -eq 1 ]; then
-    note "would add the agreements block to $RESIDENT"
-  elif [ -e "$TARGET/$RESIDENT" ]; then
-    if grep -Fq '.scaffold/startup.md' "$TARGET/$RESIDENT" && grep -Fq '.scaffold/licensing.md' "$TARGET/$RESIDENT"; then
-      note "skip   $RESIDENT  (already has startup instructions)"
-    elif grep -Fq '.scaffold/startup.md' "$TARGET/$RESIDENT" || grep -Eiq '^#{1,6}[[:space:]]+Working agreements[[:space:]]*$' "$TARGET/$RESIDENT"; then
-      {
-        awk '/^## This project:/ { exit } { print }' "$KIT/parts/4-agreements/agreements.md"
-        cat "$TARGET/$RESIDENT"
-      } > "$tmp_b"
-      cat "$tmp_b" > "$TARGET/$RESIDENT"
-      note "update $RESIDENT  (startup instructions added; existing agreements preserved)"
-    else
-      { printf '\n---\n\n'; cat "$tmp_b"; } >> "$TARGET/$RESIDENT"
-      note "append $RESIDENT  (agreements block added at the end)"
-    fi
-  else
-    cp "$tmp_b" "$TARGET/$RESIDENT"
-    note "write  $RESIDENT"
-  fi
-fi
-
-# --- part 1: the gate cannot be copied in safely, so hand over the recipe ---
 if has_part 1; then
-  if [ "$DRY" -eq 1 ]; then
-    note "would place the $STACK check-gate recipe in .scaffold/"
+  if [ -n "$STACK" ]; then GATE_SOURCE="$KIT/parts/1-check-gate/stacks/$STACK.md"
+  else GATE_SOURCE="$KIT/parts/1-check-gate/deferred.md"; fi
+  plan_template "$GATE_SOURCE" docs/CHECK-GATE.md
+  plan_template "$KIT/parts/1-check-gate/observability.md" docs/OBSERVABILITY.md
+fi
+if has_part 4; then
+  plan_template "$KIT/parts/4-agreements/startup.md" docs/STARTUP.md
+  : > "$STAGING/pointers"
+  if has_part 1; then
+    # shellcheck disable=SC2016 # Literal Markdown code spans.
+    printf '%s\n' '- `docs/CHECK-GATE.md` — choose and apply the gate commands during startup.' >> "$STAGING/pointers"
+  fi
+  for part in $SATELLITES; do
+    has_part "$part" || continue
+    cat "$KIT/parts/4-agreements/pointers/$part-${PART_NAME[$part]}.md" >> "$STAGING/pointers"
+  done
+  awk -v fragments="$STAGING/pointers" '
+    $0 == "{{POINTERS}}" {
+      if ((getline line < fragments) > 0) {
+        print "Read these first:"; print ""; print line
+        while ((getline line < fragments) > 0) print line
+      }
+      next
+    }
+    { print }
+  ' "$KIT/parts/4-agreements/agreements.md" > "$STAGING/agreements"
+  if [ ! -f "$TARGET/$RESIDENT" ]; then plan_copy "$STAGING/agreements" "$RESIDENT"
   else
-    mkdir -p "$TARGET/.scaffold"
-    install_file "$KIT/parts/1-check-gate/stacks/$STACK.md" "$TARGET/.scaffold/check-gate-$STACK.md"
-    install_file "$KIT/parts/1-check-gate/observability.md" "$TARGET/.scaffold/observability.md"
+    # Migrate known installed references while retaining surrounding project text.
+    awk -v selected=" $SELECTED " '
+      function replace_literal(text, token, value, at, result) {
+        result = ""
+        while ((at = index(text, token)) > 0) {
+          result = result substr(text, 1, at - 1) value
+          text = substr(text, at + length(token))
+        }
+        return result text
+      }
+      function move_reference(text, filename, escaped, pattern, result, matched) {
+        text = replace_literal(text, "`" filename "`", "`docs/" filename "`")
+        text = replace_literal(text, "`./" filename "`", "`docs/" filename "`")
+        escaped = filename; gsub(/[.]/, "[.]", escaped)
+        pattern = "[]][(]([.]/)?" escaped "([)#? \t])"
+        result = ""
+        while (match(text, pattern)) {
+          matched = substr(text, RSTART, RLENGTH)
+          result = result substr(text, 1, RSTART - 1) "](docs/" filename substr(matched, length(matched), 1)
+          text = substr(text, RSTART + RLENGTH)
+        }
+        return result text
+      }
+      { gsub(/\.scaffold\/startup\.md/, "docs/STARTUP.md")
+        gsub(/\.scaffold\/licensing\.md/, "LICENSE")
+        if (index(selected, " 1 ")) gsub(/\.scaffold\/check-gate-[A-Za-z0-9-]+\.md/, "docs/CHECK-GATE.md")
+        if (index(selected, " 3 ")) $0 = move_reference($0, "ARCHITECTURE.md")
+        if (index(selected, " 5 ")) $0 = move_reference($0, "DECISIONS.md")
+        if (index(selected, " 6 ")) $0 = move_reference($0, "FEEDBACK-LOG.md")
+        print }
+    ' "$TARGET/$RESIDENT" > "$STAGING/resident"
+    if grep -Fq 'docs/STARTUP.md' "$STAGING/resident" || grep -Eiq '^#{1,6}[[:space:]]+Working agreements[[:space:]]*$' "$STAGING/resident"; then
+      if ! grep -Fq 'docs/STARTUP.md' "$STAGING/resident"; then
+        awk '/^## This project:/ { exit } { print }' "$KIT/parts/4-agreements/agreements.md" > "$STAGING/intro"
+        cat "$STAGING/resident" >> "$STAGING/intro"
+        cp "$STAGING/intro" "$STAGING/resident"
+      fi
+      if has_part 1 && ! grep -Fq 'docs/CHECK-GATE.md' "$STAGING/resident"; then
+        # shellcheck disable=SC2016 # Literal Markdown code spans.
+        printf '\n%s\n' '- `docs/CHECK-GATE.md` — choose and apply the gate commands during startup.' >> "$STAGING/resident"
+      fi
+      for part in $SATELLITES; do
+        has_part "$part" || continue
+        if ! grep -Fq "${PART_DEST[$part]}" "$STAGING/resident"; then
+          printf '\n' >> "$STAGING/resident"
+          cat "$KIT/parts/4-agreements/pointers/$part-${PART_NAME[$part]}.md" >> "$STAGING/resident"
+        fi
+      done
+    else { printf '\n---\n\n'; cat "$STAGING/agreements"; } >> "$STAGING/resident"; fi
+    plan_copy "$STAGING/resident" "$RESIDENT"
   fi
 fi
-
-# --- manifest ---------------------------------------------------------------
-if [ "$DRY" -eq 0 ]; then
-  kit_commit="$(cd "$KIT" && git rev-parse --short HEAD 2>/dev/null || echo unknown)"
-  mkdir -p "$TARGET/.scaffold"
-  cat > "$TARGET/.scaffold/manifest" <<MANIFEST
-# written by assemble.sh; used by EXPERIMENTS.md to know what was installed
+if [ -f "$TARGET/.gitignore" ]; then cp "$TARGET/.gitignore" "$STAGING/ignore"
+else : > "$STAGING/ignore"; fi
+if [ "$(awk 'NF && $0 !~ /^[[:space:]]*#/ { last = $0 } END { print last }' "$STAGING/ignore")" != '/.scaffold/' ]; then
+  [ ! -s "$STAGING/ignore" ] || printf '\n' >> "$STAGING/ignore"
+  printf '/.scaffold/\n' >> "$STAGING/ignore"
+fi
+plan_copy "$STAGING/ignore" .gitignore
+kit_commit="$(git_at "$KIT" rev-parse --short HEAD 2>/dev/null || printf unknown)"
+manifest_stack="${STACK:-none}"
+if has_part 1 && [ -z "$STACK" ]; then manifest_stack=unspecified; fi
+cat > "$STAGING/manifest" <<MANIFEST
+# Local installation metadata; tracked instructions work without this file.
 installed=$(date +%Y-%m-%d)
-parts=$(echo "$SELECTED" | tr ' ' ',')
-stack=${STACK:-none}
+parts=$(printf '%s' "$SELECTED" | tr ' ' ',')
+stack=$manifest_stack
 resident=$RESIDENT
 license=$LICENSE_ID
+author=$COPYRIGHT_HOLDER
 kit_commit=$kit_commit
 MANIFEST
-  note "write  .scaffold/manifest"
-fi
+plan_copy "$STAGING/manifest" .scaffold/manifest
 
-# --- next session ----------------------------------------------------------
+if [ "$COMMIT" -eq 1 ]; then
+  for path in "${CHECK_FILES[@]}"; do
+    [ -z "$(git_at "$TARGET" status --porcelain --untracked-files=all -- "$path")" ] \
+      || die "pending user changes at $path; commit them first or use --no-commit (nothing installed)"
+    ignore_status=0
+    git_at "$TARGET" check-ignore -q -- "$path" || ignore_status=$?
+    case "$ignore_status" in
+      0) die "managed file is ignored by Git: $path; use --no-commit or correct the ignore rule" ;;
+      1) ;;
+      *) die "could not check ignore rules for $path; nothing installed" ;;
+    esac
+  done
+fi
+printf '\nassembling parts [%s] into %s\n' "$(printf '%s' "$SELECTED" | tr ' ' ',')" "$TARGET"
+for path in "${WRITES[@]}"; do
+  if [ "$DRY" -eq 1 ]; then note "would write $path"
+  else mkdir -p "$TARGET/$(dirname "$path")"; cp "$OUTPUT/$path" "$TARGET/$path"; note "write  $path"; fi
+done
+for path in "${DELETES[@]:-}"; do
+  [ -n "$path" ] || continue
+  if [ "$DRY" -eq 1 ]; then note "would remove $path after relocating it into docs/"
+  else rm "$TARGET/$path"; note "move   $path into docs/"; fi
+done
+if [ "$COMMIT" -eq 1 ]; then
+  if [ "$DRY" -eq 1 ]; then note "would commit the installed files, LICENSE and .gitignore (excluding .scaffold/)"
+  else
+    git_at "$TARGET" add -- "${COMMIT_FILES[@]}" || die "files installed, but staging failed; changes remain available for review"
+    git_at "$TARGET" commit --only -m "Add Teleos project scaffolding" -- "${COMMIT_FILES[@]}" \
+      || die "files installed, but the commit failed; changes remain available for review"
+  fi
+else note "changes left uncommitted"; fi
+if [ "$DRY" -eq 1 ]; then
+  printf '\nDry run complete; no files or commits created.\n'
+  exit 0
+fi
 printf '\nnext session:\n\n'
-if [ "$WARN_NO_RESIDENT" -eq 1 ]; then
-  printf '  WARNING: satellites installed without part 4. Nothing tells the agent\n'
-  printf '           they exist, so they will sit unread. Add pointer lines by\n'
-  printf '           hand, or re-run with part 4 included.\n\n'
-fi
 if has_part 4; then
-  printf '  Describe what you want to build. The agent reads .scaffold/startup.md\n'
-  printf '  through %s, completes the scaffold, applies the selected gate, and\n' "$RESIDENT"
-  printf '  continues the task. New projects use %s and two setup commits:\n' "$LICENSE_ID"
-  printf '  README + license first, completed scaffold second. Existing project\n'
-  printf '  rules and explicit user instructions take precedence.\n'
+  printf '  Describe the product. The agent reads docs/STARTUP.md through %s,\n' "$RESIDENT"
+  printf '  completes the scaffold and any selected gate, and continues building.\n'
 else
-  printf '  New-project license selection: %s.\n' "$LICENSE_ID"
-  printf '  Include part 4 to have the agent complete setup from your product brief.\n'
-  printf '  Otherwise complete the placeholders and apply any selected gate recipe\n'
-  printf '  yourself, then tell the agent where to read the installed files.\n'
+  printf '  Add the installed document pointers to your agent instructions, or\n'
+  printf '  include part 4 to supply the resident instructions and startup guide.\n'
 fi
-printf '\n'
+printf '  LICENSE is installed. .scaffold/ holds ignored local metadata only.\n\n'

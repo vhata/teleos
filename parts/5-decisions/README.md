@@ -2,7 +2,7 @@
 
 **Answers:** *Should I be doing this at all?*
 
-**Installs as:** `DECISIONS.md` at the repo root, plus a pointer line in part 4.
+**Installs as:** `docs/DECISIONS.md`, plus a pointer line in part 4.
 
 ## The two lists that matter
 

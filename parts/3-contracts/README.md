@@ -2,7 +2,7 @@
 
 **Answers:** *What shape must this be?*
 
-**Installs as:** `ARCHITECTURE.md` at the repo root, plus a pointer line in part 4.
+**Installs as:** `docs/ARCHITECTURE.md`, plus a pointer line in part 4.
 
 ## What this is not
 

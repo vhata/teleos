@@ -2,9 +2,9 @@
 
 **Answers:** *Is this done?*
 
-**Installs as:** one command, wired into whatever your stack uses to run commands.
-Not a document. You cannot install this part by copying a markdown file; the
-markdown here tells you what to build.
+**Installs as:** tracked instructions in `docs/CHECK-GATE.md` and
+`docs/OBSERVABILITY.md`. The agent uses them to add one real gate command to the
+project. Copying the guide is the starting point, not proof that the gate works.
 
 ## The rule
 
@@ -43,8 +43,9 @@ minute and a `check-slow` that does not, and say in part 4 which one gates what.
 Recipes in `stacks/` are hypothetical examples for projects using those stacks.
 Each gives you a file to add and commands to adapt to the tools you choose for your
 project. The assembler copies a recipe; it does not install or run these tools.
-When part 4 is installed, its startup procedure tells the agent to apply the copied
-recipe, record the real gate command and verify it with the first useful behavior.
+The selected recipe becomes `docs/CHECK-GATE.md`. When part 4 is installed, its
+startup procedure tells the agent to apply the recipe, record the real gate command
+and verify it with the first useful behavior.
 
 | File | For |
 |---|---|
@@ -54,8 +55,14 @@ recipe, record the real gate command and verify it with the first useful behavio
 | `stacks/go.md` | go modules |
 | `stacks/generic-make.md` | everything else, or a polyglot repo |
 
-Picking the stack is the only per-language decision in this entire kit. Everything
-else composes the same way regardless of what you are writing.
+Omit `--stack` if that decision is still open. The installer copies `deferred.md`
+to `docs/CHECK-GATE.md` instead. It tells the agent to choose a stack from the brief
+and repository, then supply appropriate commands. This is a reversible design
+choice for the agent to make; it does not require another preference question.
+
+Everything else composes the same way regardless of what you are writing. Both
+the selected recipe and deferred instructions are tracked and work without local
+`.scaffold/` metadata.
 
 ## When the gate cannot see everything
 

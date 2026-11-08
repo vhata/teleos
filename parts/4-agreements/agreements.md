@@ -1,10 +1,9 @@
 ## Start here
 
-Read `.scaffold/licensing.md`, then `.scaffold/startup.md`, before asking setup
-questions or treating placeholders as requirements. Complete the scaffold from the
-user's product brief and the repository, then continue the requested work. This is
-the repository's local workflow; coordinating work or review does not require
-another workflow package.
+Read `docs/STARTUP.md` before asking setup questions or treating placeholders as
+requirements. Complete the scaffold from the user's product brief and the
+repository, then continue the requested work. This is the repository's local
+workflow; coordinating work or review does not require another workflow package.
 
 ## This project: `<name>`
 
@@ -24,13 +23,14 @@ has never opened the repo knows what they are looking at.>
   reversible default is not a blocker. Record a real blocker in `TODO.md` if it is
   installed, otherwise here, and continue independent work.
 - **Local implementation, checks and commits are authorized by the task.** Follow
-  existing repository rules. The first two commits for a new project are described
-  in `.scaffold/startup.md`. Publishing, deploying, merging into an existing main
+  existing repository rules. Continue any setup commit made by the installer;
+  `docs/STARTUP.md` also covers projects with no commits. Publishing, deploying,
+  merging into an existing main
   branch, spending money and destructive operations need explicit authorization
   unless already granted. User instructions override these defaults.
 - **The gate is `<command>`.** It must pass before <push / commit / handing back>.
   <Fill this from the installed recipe or existing checks during startup. The
-  startup guide explains validation for the two initial scaffold commits.>
+  startup guide explains validation for setup changes before application tests exist.>
 - **Evidence before claims.** Run the check and read its output before saying
   something works. Say plainly what was not verified, especially <the part of this
   project a machine cannot judge — how it looks, how it sounds, whether the wording

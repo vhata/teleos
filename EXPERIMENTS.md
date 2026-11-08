@@ -48,15 +48,23 @@ nothing about either.
 
 ## First-session check
 
-Before a longer trial, try a fresh local repository with the scaffold installed.
-Give the agent only a product brief and a language. Explicitly leave one reversible
-choice, such as the interface, to its judgment.
+Before a longer trial, install the scaffold into a fresh local repository. Check
+that the installer creates `LICENSE`, commits the tracked additions by default,
+and leaves `.scaffold/` ignored. Give the agent only a product brief and optionally
+a language. Explicitly leave one reversible choice, such as the interface or stack,
+to its judgment.
 
 Check the resulting behavior: it chooses and records a first approach without a
-preference question, fills the active scaffold, uses the project owner's identity
-for the license, creates README/license and scaffold commits in that order, applies
-the gate recipe and continues into useful implementation. Repeat with existing
-history or licensing to check that it preserves those instead of starting over.
+preference question, fills the active scaffold, preserves the generated license,
+continues the existing setup history, applies the gate and continues into useful
+implementation. With no chosen stack, it should supply appropriate commands after
+choosing one. Test `--no-commit` separately, including a new project whose agent
+creates the README/license and completed-scaffold commits. A pre-existing license
+should cause installation to fail before changing anything.
+
+Repeat from a clone with no `.scaffold/` directory. The tracked resident and `docs/`
+instructions should still be sufficient; the agent should not ask for missing
+local installation metadata.
 
 Installer tests prove which files and pointers are present. They do not prove that
 an agent follows them. Keep the fresh-session result separate from those tests and
@@ -107,8 +115,9 @@ irreversible act named properly.
 
 ## Log
 
-One row per counted stretch. `.scaffold/manifest` in each repo records what was
-installed and when, so you can reconstruct a row you forgot to fill in.
+One row per counted stretch. The local `.scaffold/manifest`, when present, records
+what was installed and when. It is ignored and is absent in a clone; use the
+installed files and Git history to reconstruct the selection there.
 
 | Dates | Project | Stack | Parts | Sessions | My msgs | Handbacks | Permission | Settled | Done-checks | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
