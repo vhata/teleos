@@ -38,6 +38,11 @@ has never opened the repo knows what they are looking at.>
 - **Tests with behaviour changes; test-first for bug fixes.** <Or your own rule. If
   you do not want tests, say so explicitly — an agent that has not been told will
   write them, or feel bad about not writing them, and either way it will ask.>
+- **Commit steadily as work progresses.** Commit each completed, checked change
+  as a coherent unit, including its related tests and documentation. Keep unrelated
+  changes in separate commits. Continue working after each commit; do not wait
+  until the entire task is finished or leave completed work uncommitted unless the
+  user requests it.
 - **Commits:** use the project's configured author identity and existing message
   conventions. Do not invent an author or add agent attribution.
 - <Anything you have already had to say twice. That is the real test of whether a
