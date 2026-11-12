@@ -52,11 +52,11 @@ class AssemblyTests(unittest.TestCase):
             self.git(target, "commit", "-qm", "Initial project")
         return target
 
-    def assemble(self, target, *args, author="Fixture Owner", env=None, success=True, kit=KIT):
+    def assemble(self, target, *args, author="Fixture Owner", env=None, success=True, kit=KIT, answer=""):
         command = [BASH, str(kit / "assemble.sh"), "--target", str(target)]
         if author is not None:
             command += ["--author", author]
-        result = subprocess.run(command + list(args), env=env or BASE_ENV, capture_output=True, text=True)
+        result = subprocess.run(command + list(args), env=env or BASE_ENV, capture_output=True, text=True, input=answer)
         if success:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         else:
@@ -112,7 +112,7 @@ class AssemblyTests(unittest.TestCase):
             if stack is None:
                 self.assertIn("stack=unspecified", (target / ".scaffold/manifest").read_text())
 
-    def test_license_rendering_and_conflict(self):
+    def test_license_rendering_and_identical_reruns(self):
         holder = 'A & B \\ "Research" $name'
         for license_id, filename in [("MIT", "mit"), ("Apache-2.0", "apache-2.0"), ("BSD-3-Clause", "bsd-3-clause")]:
             target = self.directory(license_id)
@@ -120,19 +120,178 @@ class AssemblyTests(unittest.TestCase):
             source = (KIT / f"parts/4-agreements/license-{filename}.txt").read_text()
             expected = source.replace("{{YEAR}}", str(datetime.datetime.now().year)).replace("{{COPYRIGHT_HOLDER}}", holder)
             self.assertEqual((target / "LICENSE").read_text(), expected)
+            result = self.assemble(target, "--parts", "4", "--force", author=holder)
+            self.assertNotIn("[y/N]", result.stderr)
+            self.assertEqual((target / "LICENSE").read_text(), expected)
             before = self.snapshot(target)
-            self.assemble(target, "--parts", "all", "--force", success=False)
+            self.assemble(target, "--parts", "4", "--license", license_id, author=holder)
             self.assertEqual(self.snapshot(target), before)
+            self.assemble(target, "--parts", "all", author=holder)
+            self.assertTrue((target / "TODO.md").exists())
+            self.assertEqual((target / "LICENSE").read_text(), expected)
+
+    def test_existing_licenses_are_preserved_by_default(self):
         for name in ("LICENSE", "LICENSE.md", "LICENCE", "copying.txt", "LICENSE-MIT", "LICENSES"):
             target = self.directory("conflict-" + name)
             (target / name).write_text("Keep this license.\n")
-            before = self.snapshot(target)
-            self.assemble(target, "--parts", "all", "--force", success=False)
-            self.assertEqual(self.snapshot(target), before)
+            result = self.assemble(target, "--parts", "all", author=None, env=GIT_ENV)
+            self.assertNotIn("[y/N]", result.stderr)
+            self.assertEqual((target / name).read_text(), "Keep this license.\n")
+            self.assertTrue((target / "TODO.md").exists())
+            self.assertEqual((target / "LICENSE").exists(), name == "LICENSE")
+            self.assertIn("license_status=preserved", (target / ".scaffold/manifest").read_text())
         target = self.directory("dangling")
         (target / "LICENSE").symlink_to(target / "missing")
-        self.assemble(target, "--parts", "4", success=False)
-        self.assertEqual(set(self.snapshot(target)), {"LICENSE"})
+        self.assemble(target, "--parts", "4")
+        self.assertTrue((target / "LICENSE").is_symlink())
+        self.assertFalse((target / "missing").exists())
+
+    def test_license_replacement_requires_confirmation(self):
+        for flags in (("--license", "Apache-2.0"), ("--force",)):
+            for answer in ("", "\n", "n\n", "yes please\n", "yes\n", "Y\n"):
+                with self.subTest(flags=flags, answer=answer):
+                    target = self.directory(str(len(list(self.root.iterdir()))))
+                    license_path = target / "COPYING.txt"
+                    license_path.write_text("Original license\n")
+                    before = self.snapshot(target)
+                    approved = answer in ("yes\n", "Y\n")
+                    result = self.assemble(target, "--parts", "all", *flags, answer=answer, success=approved)
+                    self.assertIn("Overwrite COPYING.txt", result.stderr)
+                    self.assertIn("[y/N]", result.stderr)
+                    self.assertFalse((target / "LICENSE").exists())
+                    if approved:
+                        template = "apache-2.0" if flags[0] == "--license" else "mit"
+                        expected = (KIT / f"parts/4-agreements/license-{template}.txt").read_text()
+                        expected = expected.replace("{{YEAR}}", str(datetime.datetime.now().year)).replace("{{COPYRIGHT_HOLDER}}", "Fixture Owner")
+                        self.assertEqual(license_path.read_text(), expected)
+                        self.assertTrue((target / "TODO.md").exists())
+                        self.assertIn("license_status=replaced", (target / ".scaffold/manifest").read_text())
+                    else:
+                        self.assertEqual(self.snapshot(target), before)
+
+    def test_changed_attribution_requires_confirmation(self):
+        for change in ("holder", "year"):
+            target = self.directory(change)
+            self.assemble(target, "--parts", "4")
+            license_path = target / "LICENSE"
+            original = license_path.read_text()
+            if change == "holder":
+                license_path.write_text(original.replace("Fixture Owner", "Original Owner"))
+            else:
+                license_path.write_text(original.replace(str(datetime.datetime.now().year), "2000", 1))
+            before = self.snapshot(target)
+            result = self.assemble(target, "--parts", "all", "--license", "MIT", success=False)
+            self.assertIn("Overwrite LICENSE with MIT", result.stderr)
+            self.assertEqual(self.snapshot(target), before)
+
+    def test_legacy_license_pointer_uses_existing_licensing(self):
+        for names in (("COPYING.txt",), ("LICENSE", "LICENSE-BSD")):
+            target = self.directory(str(len(list(self.root.iterdir()))))
+            for name in names:
+                (target / name).write_text("Existing license\n")
+            (target / "AGENTS.md").write_text("Read `.scaffold/licensing.md`.\n")
+            self.assemble(target, "--parts", "4")
+            reference = names[0] if len(names) == 1 else "docs/STARTUP.md"
+            resident = (target / "AGENTS.md").read_text()
+            self.assertIn(f"Read `{reference}`.", resident)
+            self.assertIn("### Working agreements", resident)
+            self.assertIn("Local implementation, checks and commits are authorized", resident)
+            if "LICENSE" not in names:
+                self.assertFalse((target / "LICENSE").exists())
+
+    def test_license_replacement_dry_run_and_git_commit(self):
+        target = self.repository(committed=True)
+        (target / "LICENCE").write_text("Original license\n")
+        self.git(target, "add", "LICENCE")
+        self.git(target, "commit", "-qm", "Existing license")
+        before = self.snapshot(target)
+        head = self.git(target, "rev-parse", "HEAD")
+        index = (target / ".git/index").read_bytes()
+        result = self.assemble(target, "--parts", "all", "--license", "BSD-3-Clause", "--dry-run")
+        self.assertIn("would ask to overwrite LICENCE with BSD-3-Clause", result.stdout)
+        self.assertNotIn("[y/N]", result.stderr)
+        self.assertEqual(self.snapshot(target), before)
+        self.assertEqual(self.git(target, "rev-parse", "HEAD"), head)
+        self.assertEqual((target / ".git/index").read_bytes(), index)
+        result = self.assemble(target, "--parts", "all", "--license", "BSD-3-Clause", success=False)
+        self.assertEqual(self.snapshot(target), before)
+        self.assertEqual((target / ".git/index").read_bytes(), index)
+        self.assertEqual(self.git(target, "rev-parse", "HEAD"), head)
+        self.assemble(target, "--parts", "all", "--license", "BSD-3-Clause", answer="y\n")
+        self.assertIn("Redistribution", self.git(target, "show", "HEAD:LICENCE"))
+        self.assertFalse((target / "LICENSE").exists())
+        head = self.git(target, "rev-parse", "HEAD")
+        result = self.assemble(target, "--parts", "all", "--force")
+        self.assertNotIn("[y/N]", result.stderr)
+        self.assertIn("no tracked changes to commit", result.stdout)
+        self.assertEqual(self.git(target, "rev-parse", "HEAD"), head)
+
+    def test_unsafe_license_replacement_is_rejected(self):
+        for kind in ("multiple", "directory", "symlink", "dangling"):
+            target = self.directory(kind)
+            if kind == "multiple":
+                (target / "LICENSE").write_text("One\n")
+                (target / "LICENSE-MIT").write_text("Two\n")
+            elif kind == "directory":
+                (target / "LICENSES").mkdir()
+                (target / "LICENSES/custom.txt").write_text("Custom\n")
+            else:
+                outside = self.root / (kind + "-outside")
+                if kind == "symlink":
+                    outside.write_text("Outside license\n")
+                (target / "LICENSE").symlink_to(outside)
+            before = self.snapshot(target)
+            for flags in (("--force",), ("--license", "MIT")):
+                result = self.assemble(target, "--parts", "all", *flags, answer="yes\n", success=False)
+                self.assertNotIn("[y/N]", result.stderr)
+                self.assertEqual(self.snapshot(target), before)
+            self.assemble(target, "--parts", "all")
+            for path, contents in before.items():
+                self.assertEqual(self.snapshot(target)[path], contents)
+            if kind == "symlink":
+                self.assertEqual(outside.read_text(), "Outside license\n")
+
+    def test_preserved_license_is_excluded_from_commit_checks(self):
+        for state in ("untracked", "dirty", "identical"):
+            target = self.repository(state, committed=True)
+            if state == "identical":
+                source = (KIT / "parts/4-agreements/license-mit.txt").read_text()
+                contents = source.replace("{{YEAR}}", str(datetime.datetime.now().year)).replace("{{COPYRIGHT_HOLDER}}", "Fixture Owner")
+            else:
+                contents = "Existing license\n"
+            (target / "LICENSE").write_text(contents)
+            if state == "dirty":
+                self.git(target, "add", "LICENSE")
+                self.git(target, "commit", "-qm", "Existing license")
+                (target / "LICENSE").write_text("Staged license\n")
+                self.git(target, "add", "LICENSE")
+                (target / "LICENSE").write_text("Unstaged license\n")
+            before = (target / "LICENSE").read_bytes()
+            index = self.git(target, "ls-files", "--stage", "LICENSE")
+            flags = ["--license", "MIT"] if state == "identical" else []
+            self.assemble(target, "--parts", "4", *flags)
+            self.assertEqual((target / "LICENSE").read_bytes(), before)
+            self.assertEqual(self.git(target, "ls-files", "--stage", "LICENSE"), index)
+            changed = self.git(target, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").splitlines()
+            self.assertNotIn("LICENSE", changed)
+
+    def test_repeat_install_and_additional_parts(self):
+        target = self.repository(committed=True)
+        self.assemble(target, "--parts", "4")
+        head = self.git(target, "rev-parse", "HEAD")
+        (target / "existing.txt").write_text("Staged user work\n")
+        self.git(target, "add", "existing.txt")
+        index = (target / ".git/index").read_bytes()
+        # Exercise both metadata-only changes and completely empty write lists.
+        for _ in range(2):
+            result = self.assemble(target, "--parts", "4")
+            self.assertIn("no tracked changes to commit", result.stdout)
+            self.assertEqual(self.git(target, "rev-parse", "HEAD"), head)
+            self.assertEqual((target / ".git/index").read_bytes(), index)
+        self.assemble(target, "--parts", "2,4")
+        self.assertTrue((target / "TODO.md").exists())
+        self.assertEqual(self.git(target, "show", "HEAD:existing.txt"), "baseline")
+        self.assertEqual(self.git(target, "rev-parse", "HEAD^"), head)
 
     def test_default_commit_and_unrelated_index(self):
         target = self.repository(committed=True)
@@ -245,7 +404,8 @@ class AssemblyTests(unittest.TestCase):
         self.assertEqual(self.snapshot(target), before)
 
     def test_path_and_destination_conflicts(self):
-        for name in ("../outside.md", ".git/config", ".GIT/config", ".gitignore", "docs", "docs/ARCHITECTURE.md"):
+        for name in ("../outside.md", ".git/config", ".GIT/config", ".gitignore", "docs", "docs/ARCHITECTURE.md",
+                     "COPYING", "License.md", "LICENCE", "LICENSES/AGENTS.md"):
             target = self.directory("path-" + str(len(list(self.root.iterdir()))))
             self.assemble(target, "--parts", "all", "--resident", name, success=False)
             self.assertEqual(self.snapshot(target), {})

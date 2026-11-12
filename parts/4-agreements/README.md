@@ -59,7 +59,8 @@ the repository. It records genuine choices and checks, removes unused examples a
 keeps the concrete startup and working rules. You can fill these in yourself, but
 the initial product prompt does not need to request it.
 
-The assembler has already rendered `LICENSE` under the selected owner's name and
-usually committed its additions. The startup guide preserves that license and
-continues existing history. It also handles a project with no commits, without
+The assembler has preserved existing licensing or rendered `LICENSE` under the
+selected owner's name, and usually committed its additions. The startup guide
+preserves that licensing and continues existing history. It also handles a project
+with no commits, without
 including unrelated staged files or ignored `.scaffold/` metadata in setup commits.

@@ -18,9 +18,10 @@ live in the resident file and tracked `docs/` files; a missing manifest is not a
 blocker or a reason to ask the user to recreate it.
 
 Infer the project name from the brief or directory. Inspect existing files, Git
-status, the index, history and available tools. The installer has already created
-the root `LICENSE`; preserve its text and attribution. Do not generate another
-license or ask the user to confirm a choice already applied.
+status, the index, history and available tools. The installer has preserved existing
+licensing or created a root `LICENSE`. Preserve the actual license files, names,
+text and attribution, including alternatives such as `COPYING` or `LICENSES/`.
+Do not generate another license or ask the user to confirm a choice already applied.
 
 An unborn branch is normal: use `git rev-parse --verify HEAD` to test for a first
 commit before reading the log. Check that the Git top level is this project, not
@@ -71,8 +72,8 @@ commit to recreate an imagined first-two-commit sequence.
 
 If the project still has no commits, create a short `README.md` explaining the
 requested product, chosen first interface and language. Describe intended behavior
-honestly. Make the first commit contain only that README and the existing generated
-`LICENSE`. Make the second contain the completed resident instructions, selected
+honestly. Make the first commit contain only that README and the existing license
+files. Make the second contain the completed resident instructions, selected
 documents in `docs/`, `TODO.md` if installed, gate configuration and `.gitignore`.
 Keep application features separate from these setup commits.
 

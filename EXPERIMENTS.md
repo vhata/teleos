@@ -60,7 +60,9 @@ continues the existing setup history, applies the gate and continues into useful
 implementation. With no chosen stack, it should supply appropriate commands after
 choosing one. Test `--no-commit` separately, including a new project whose agent
 creates the README/license and completed-scaffold commits. A pre-existing license
-should cause installation to fail before changing anything.
+should remain unchanged while installation proceeds. With `--license` or `--force`,
+identical license text should need no confirmation; declining replacement of
+different text should leave the entire target unchanged.
 
 Repeat from a clone with no `.scaffold/` directory. The tracked resident and `docs/`
 instructions should still be sufficient; the agent should not ask for missing

@@ -4,13 +4,14 @@ set -euo pipefail
 
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 TARGET="" PARTS="" STACK="" RESIDENT="AGENTS.md" LICENSE_ID="" COPYRIGHT_HOLDER=""
-FORCE=0 DRY=0 AUTO_COMMIT=1 OWN_REPO=0 COMMIT=0
+FORCE=0 DRY=0 AUTO_COMMIT=1 OWN_REPO=0 COMMIT=0 EXPLICIT_LICENSE=0
+LICENSE_REPLACE="" LICENSE_STATUS=created
 ALL_PARTS="1 2 3 4 5 6"
 SATELLITES="2 3 5 6"
 declare -a PART_NAME=([1]="check-gate" [2]="blocked-work" [3]="contracts" [4]="agreements" [5]="decisions" [6]="feedback-channel")
 declare -a PART_FILE=([2]="TODO.md" [3]="ARCHITECTURE.md" [5]="DECISIONS.md" [6]="FEEDBACK-LOG.md")
 declare -a PART_DEST=([2]="TODO.md" [3]="docs/ARCHITECTURE.md" [5]="docs/DECISIONS.md" [6]="docs/FEEDBACK-LOG.md")
-declare -a WRITES=() DELETES=() COMMIT_FILES=() CHECK_FILES=()
+declare -a WRITES=() DELETES=() COMMIT_FILES=() CHECK_FILES=() EXISTING_LICENSES=()
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 note() { printf '  %s\n' "$*"; }
@@ -24,24 +25,37 @@ usage: assemble.sh --target DIR --parts LIST [options]
                    optional: without it, the agent chooses the gate commands
   --resident FILE  repository-relative agent instruction file (default: AGENTS.md)
   --license ID     MIT | Apache-2.0 | BSD-3-Clause (default: saved choice or MIT)
+                   prompts before replacing different existing license text
   --author NAME    copyright holder (default: target/global Git user.name)
   --no-commit      leave changes uncommitted in an existing Git repository
-  --force          replace copied files; never replace an existing license
+  --force          replace copied scaffold files; prompt for a different license
   --dry-run        show planned changes and commit, without writing anything
   --list, --help   show this help
 
-parts:
-  1  check-gate        docs/CHECK-GATE.md and docs/OBSERVABILITY.md
-  2  blocked-work      TODO.md
-  3  contracts         docs/ARCHITECTURE.md
-  4  agreements        resident instructions and docs/STARTUP.md
-  5  decisions         docs/DECISIONS.md
-  6  feedback-channel  docs/FEEDBACK-LOG.md
+parts (choose the problems your project needs help with):
+  1  check-gate        Define the checks that prove work is done, and what needs
+                      human judgment. Installs docs/CHECK-GATE.md and
+                      docs/OBSERVABILITY.md; --stack selects an example recipe.
+  2  blocked-work      Record blocked tasks and their unblock conditions so the
+                      agent can keep working on ready tasks. Installs TODO.md.
+  3  contracts         Document module interfaces, data shapes and invariants
+                      the agent must preserve. Installs docs/ARCHITECTURE.md.
+  4  agreements        Set the agent's authority and working rules, and link the
+                      other parts from its resident instructions (AGENTS.md by
+                      default). Installs docs/STARTUP.md for product-brief setup.
+  5  decisions         Record settled, deferred and open choices so the agent
+                      does not revisit them. Installs docs/DECISIONS.md.
+  6  feedback-channel  Turn human reviews of visual, audible or subjective work
+                      into actionable feedback. Installs docs/FEEDBACK-LOG.md.
 
-Every installation creates LICENSE and adds /.scaffold/ to .gitignore.
-An existing root license is an error, including with --force. Existing Git
-repositories get a local setup commit by default; plain directories stay
-uncommitted. Include part 4 to make the installed instructions discoverable.
+Include part 4 to make the other installed instructions discoverable.
+Existing licenses are preserved by default; otherwise LICENSE is created.
+With --license or --force, identical license text is kept without prompting;
+different text requires confirmation before any changes. --dry-run never prompts.
+Every installation adds /.scaffold/ to .gitignore. Existing Git repositories
+get a local setup commit when files change; plain directories stay uncommitted.
+
+example: assemble.sh --target ../my-project --parts 1,2,4 --stack python
 USAGE
 }
 value_required() { [ -n "${2:-}" ] || die "$1 needs a value"; }
@@ -51,7 +65,7 @@ while [ $# -gt 0 ]; do
     --parts) value_required "$@"; PARTS="$2"; shift 2 ;;
     --stack) value_required "$@"; STACK="$2"; shift 2 ;;
     --resident) value_required "$@"; RESIDENT="$2"; shift 2 ;;
-    --license) value_required "$@"; LICENSE_ID="$2"; shift 2 ;;
+    --license) value_required "$@"; LICENSE_ID="$2"; EXPLICIT_LICENSE=1; shift 2 ;;
     --author) value_required "$@"; COPYRIGHT_HOLDER="$2"; shift 2 ;;
     --no-commit) AUTO_COMMIT=0; shift ;;
     --force) FORCE=1; shift ;;
@@ -86,16 +100,19 @@ elif [ -e "$TARGET/.git" ] || [ -L "$TARGET/.git" ]; then
 fi
 if [ "$OWN_REPO" -eq 1 ] && [ "$AUTO_COMMIT" -eq 1 ]; then COMMIT=1; fi
 
-# Conventional root license files, including broken symlinks, are never replaced.
+# Recognize existing licensing without following links or assuming its contents.
 shopt -s nullglob
 for path in "$TARGET"/*; do
   name="$(printf '%s' "${path##*/}" | tr '[:upper:]' '[:lower:]')"
   case "$name" in
     license|licence|copying|license.*|licence.*|copying.*|license-*|licence-*|copying-*|licenses|licences)
-      die "existing license: ${path##*/}; installation has made no changes" ;;
+      EXISTING_LICENSES+=("${path##*/}") ;;
   esac
 done
 shopt -u nullglob
+LICENSE_REFERENCE=LICENSE
+if [ "${#EXISTING_LICENSES[@]}" -eq 1 ]; then LICENSE_REFERENCE="${EXISTING_LICENSES[0]}"
+elif [ "${#EXISTING_LICENSES[@]}" -gt 1 ]; then LICENSE_REFERENCE=docs/STARTUP.md; fi
 
 # Managed files and their parents must remain inside the target.
 safe_path() {
@@ -116,6 +133,10 @@ safe_path() {
   [ ! -e "$TARGET/$relative" ] || [ -f "$TARGET/$relative" ] || die "managed path is not a regular file: $relative"
 }
 safe_path "$RESIDENT"
+case "$(printf '%s' "${RESIDENT%%/*}" | tr '[:upper:]' '[:lower:]')" in
+  license|licence|copying|license.*|licence.*|copying.*|license-*|licence-*|copying-*|licenses|licences)
+    die "resident path conflicts with licensing: $RESIDENT" ;;
+esac
 case "$(printf '%s' "$RESIDENT" | tr '[:upper:]' '[:lower:]')" in
   license|.gitignore|.scaffold|.scaffold/*|docs|todo.md|docs/architecture.md|docs/decisions.md|docs/feedback-log.md|docs/startup.md|docs/check-gate.md|docs/observability.md)
     die "resident path conflicts with another managed file: $RESIDENT" ;;
@@ -150,7 +171,9 @@ if [ -z "$COPYRIGHT_HOLDER" ] && command -v git >/dev/null 2>&1; then
   if [ "$OWN_REPO" -eq 1 ]; then COPYRIGHT_HOLDER="$(git_at "$TARGET" config user.name || true)"
   else COPYRIGHT_HOLDER="$(git_at "$TARGET" config --global user.name || true)"; fi
 fi
-case "$COPYRIGHT_HOLDER" in *[![:space:]]*) ;; *) die "copyright holder is missing; supply --author NAME or configure Git user.name" ;; esac
+if [ "${#EXISTING_LICENSES[@]}" -eq 0 ] || [ "$EXPLICIT_LICENSE" -eq 1 ] || [ "$FORCE" -eq 1 ]; then
+  case "$COPYRIGHT_HOLDER" in *[![:space:]]*) ;; *) die "copyright holder is missing; supply --author NAME or configure Git user.name" ;; esac
+fi
 case "$COPYRIGHT_HOLDER" in *$'\n'*|*$'\r'*) die "copyright holder must be a single line" ;; esac
 if [ "$OWN_REPO" -eq 1 ]; then
   tracked_helpers="$(git_at "$TARGET" ls-files -- .scaffold)"
@@ -193,18 +216,39 @@ plan_template() {
   if [ -f "$TARGET/$destination" ] && [ "$FORCE" -eq 0 ]; then note "skip   $destination (exists; --force to replace)"
   else plan_copy "$source" "$destination"; fi
 }
-TELEOS_COPYRIGHT_HOLDER="$COPYRIGHT_HOLDER" TELEOS_COPYRIGHT_YEAR="$(date +%Y)" awk '
-  function replace_literal(text, token, value, at, result) {
-    result = ""
-    while ((at = index(text, token)) > 0) {
-      result = result substr(text, 1, at - 1) value
-      text = substr(text, at + length(token))
+if [ "${#EXISTING_LICENSES[@]}" -gt 0 ] && [ "$EXPLICIT_LICENSE" -eq 0 ] && [ "$FORCE" -eq 0 ]; then
+  LICENSE_STATUS=preserved
+  for path in "${EXISTING_LICENSES[@]}"; do note "keep   $path (existing license)"; done
+else
+  license_destination=LICENSE
+  if [ "${#EXISTING_LICENSES[@]}" -gt 0 ]; then
+    [ "${#EXISTING_LICENSES[@]}" -eq 1 ] || die "multiple existing license paths; preserve them by omitting --license and --force, or resolve them manually (nothing installed)"
+    license_destination="${EXISTING_LICENSES[0]}"
+    safe_path "$license_destination"
+  fi
+  COPYRIGHT_YEAR="$(date +%Y)"
+  TELEOS_COPYRIGHT_HOLDER="$COPYRIGHT_HOLDER" TELEOS_COPYRIGHT_YEAR="$COPYRIGHT_YEAR" awk '
+    function replace_literal(text, token, value, at, result) {
+      result = ""
+      while ((at = index(text, token)) > 0) {
+        result = result substr(text, 1, at - 1) value
+        text = substr(text, at + length(token))
+      }
+      return result text
     }
-    return result text
-  }
-  { print replace_literal(replace_literal($0, "{{YEAR}}", ENVIRON["TELEOS_COPYRIGHT_YEAR"]), "{{COPYRIGHT_HOLDER}}", ENVIRON["TELEOS_COPYRIGHT_HOLDER"]) }
-' "$KIT/parts/4-agreements/$LICENSE_FILE" > "$STAGING/license-rendered"
-plan_copy "$STAGING/license-rendered" LICENSE
+    { print replace_literal(replace_literal($0, "{{YEAR}}", ENVIRON["TELEOS_COPYRIGHT_YEAR"]), "{{COPYRIGHT_HOLDER}}", ENVIRON["TELEOS_COPYRIGHT_HOLDER"]) }
+  ' "$KIT/parts/4-agreements/$LICENSE_FILE" > "$STAGING/license-rendered"
+  if [ -f "$TARGET/$license_destination" ] && cmp -s "$STAGING/license-rendered" "$TARGET/$license_destination"; then
+    LICENSE_STATUS=unchanged
+    note "keep   $license_destination (identical license text)"
+  else
+    if [ "${#EXISTING_LICENSES[@]}" -gt 0 ]; then
+      LICENSE_REPLACE="$license_destination"
+      LICENSE_STATUS=replaced
+    fi
+    plan_copy "$STAGING/license-rendered" "$license_destination"
+  fi
+fi
 for part in $SATELLITES; do
   has_part "$part" || continue
   destination="${PART_DEST[$part]}"
@@ -246,8 +290,15 @@ if has_part 4; then
   ' "$KIT/parts/4-agreements/agreements.md" > "$STAGING/agreements"
   if [ ! -f "$TARGET/$RESIDENT" ]; then plan_copy "$STAGING/agreements" "$RESIDENT"
   else
+    # A migrated licensing pointer can point at startup without supplying agreements.
+    resident_has_agreements=0
+    if grep -Fq 'docs/STARTUP.md' "$TARGET/$RESIDENT" \
+      || grep -Fq '.scaffold/startup.md' "$TARGET/$RESIDENT" \
+      || grep -Eiq '^#{1,6}[[:space:]]+Working agreements[[:space:]]*$' "$TARGET/$RESIDENT"; then
+      resident_has_agreements=1
+    fi
     # Migrate known installed references while retaining surrounding project text.
-    awk -v selected=" $SELECTED " '
+    TELEOS_LICENSE_REFERENCE="$LICENSE_REFERENCE" awk -v selected=" $SELECTED " '
       function replace_literal(text, token, value, at, result) {
         result = ""
         while ((at = index(text, token)) > 0) {
@@ -270,14 +321,14 @@ if has_part 4; then
         return result text
       }
       { gsub(/\.scaffold\/startup\.md/, "docs/STARTUP.md")
-        gsub(/\.scaffold\/licensing\.md/, "LICENSE")
+        $0 = replace_literal($0, ".scaffold/licensing.md", ENVIRON["TELEOS_LICENSE_REFERENCE"])
         if (index(selected, " 1 ")) gsub(/\.scaffold\/check-gate-[A-Za-z0-9-]+\.md/, "docs/CHECK-GATE.md")
         if (index(selected, " 3 ")) $0 = move_reference($0, "ARCHITECTURE.md")
         if (index(selected, " 5 ")) $0 = move_reference($0, "DECISIONS.md")
         if (index(selected, " 6 ")) $0 = move_reference($0, "FEEDBACK-LOG.md")
         print }
     ' "$TARGET/$RESIDENT" > "$STAGING/resident"
-    if grep -Fq 'docs/STARTUP.md' "$STAGING/resident" || grep -Eiq '^#{1,6}[[:space:]]+Working agreements[[:space:]]*$' "$STAGING/resident"; then
+    if [ "$resident_has_agreements" -eq 1 ]; then
       if ! grep -Fq 'docs/STARTUP.md' "$STAGING/resident"; then
         awk '/^## This project:/ { exit } { print }' "$KIT/parts/4-agreements/agreements.md" > "$STAGING/intro"
         cat "$STAGING/resident" >> "$STAGING/intro"
@@ -314,14 +365,17 @@ installed=$(date +%Y-%m-%d)
 parts=$(printf '%s' "$SELECTED" | tr ' ' ',')
 stack=$manifest_stack
 resident=$RESIDENT
+# Selected template; license_status=preserved means existing licensing was kept.
 license=$LICENSE_ID
+license_status=$LICENSE_STATUS
 author=$COPYRIGHT_HOLDER
 kit_commit=$kit_commit
 MANIFEST
 plan_copy "$STAGING/manifest" .scaffold/manifest
 
 if [ "$COMMIT" -eq 1 ]; then
-  for path in "${CHECK_FILES[@]}"; do
+  for path in "${CHECK_FILES[@]:-}"; do
+    [ -n "$path" ] || continue
     [ -z "$(git_at "$TARGET" status --porcelain --untracked-files=all -- "$path")" ] \
       || die "pending user changes at $path; commit them first or use --no-commit (nothing installed)"
     ignore_status=0
@@ -333,8 +387,23 @@ if [ "$COMMIT" -eq 1 ]; then
     esac
   done
 fi
+if [ -n "$LICENSE_REPLACE" ]; then
+  if [ "$DRY" -eq 1 ]; then
+    note "would ask to overwrite $LICENSE_REPLACE with $LICENSE_ID (copyright $COPYRIGHT_YEAR $COPYRIGHT_HOLDER)"
+  else
+    printf 'Existing license text differs. Overwrite %s with %s (copyright %s %s)? [y/N] ' \
+      "$LICENSE_REPLACE" "$LICENSE_ID" "$COPYRIGHT_YEAR" "$COPYRIGHT_HOLDER" >&2
+    answer=""
+    IFS= read -r answer || die "license replacement not confirmed; installation has made no changes"
+    case "$answer" in
+      y|Y|yes|YES|Yes) ;;
+      *) die "license replacement not confirmed; installation has made no changes" ;;
+    esac
+  fi
+fi
 printf '\nassembling parts [%s] into %s\n' "$(printf '%s' "$SELECTED" | tr ' ' ',')" "$TARGET"
-for path in "${WRITES[@]}"; do
+for path in "${WRITES[@]:-}"; do
+  [ -n "$path" ] || continue
   if [ "$DRY" -eq 1 ]; then note "would write $path"
   else mkdir -p "$TARGET/$(dirname "$path")"; cp "$OUTPUT/$path" "$TARGET/$path"; note "write  $path"; fi
 done
@@ -344,7 +413,8 @@ for path in "${DELETES[@]:-}"; do
   else rm "$TARGET/$path"; note "move   $path into docs/"; fi
 done
 if [ "$COMMIT" -eq 1 ]; then
-  if [ "$DRY" -eq 1 ]; then note "would commit the installed files, LICENSE and .gitignore (excluding .scaffold/)"
+  if [ "${#COMMIT_FILES[@]}" -eq 0 ]; then note "no tracked changes to commit"
+  elif [ "$DRY" -eq 1 ]; then note "would commit changed installed files (excluding preserved licenses and .scaffold/)"
   else
     git_at "$TARGET" add -- "${COMMIT_FILES[@]}" || die "files installed, but staging failed; changes remain available for review"
     git_at "$TARGET" commit --only -m "Add Teleos project scaffolding" -- "${COMMIT_FILES[@]}" \
@@ -363,4 +433,4 @@ else
   printf '  Add the installed document pointers to your agent instructions, or\n'
   printf '  include part 4 to supply the resident instructions and startup guide.\n'
 fi
-printf '  LICENSE is installed. .scaffold/ holds ignored local metadata only.\n\n'
+printf '  Project licensing is %s. .scaffold/ holds ignored local metadata only.\n\n' "$LICENSE_STATUS"
