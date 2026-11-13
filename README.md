@@ -49,13 +49,10 @@ audible, or judged by taste. See `parts/1-check-gate/README.md` for how to tell.
 
     ./assemble.sh --target ../my-project --stack python --parts 1,2,4
 
-The installer preserves existing licensing, creates `LICENSE` when none exists,
-and adds `/.scaffold/` to `.gitignore`. For a new license it uses the target's
-configured Git author name for copyright attribution, or the global Git name in a
-plain directory. Use `--author "Your Name"` to supply it explicitly, including when
-Git is unavailable. With `--license` or `--force`, identical license text is kept;
-different text requires confirmation before any files change. `--dry-run` previews
-the replacement without prompting. Run `--help` for each part's purpose and files.
+The installer compares copied files with their templates: identical files are
+reported as kept, differing files are skipped, and `--force` replaces differing
+files without prompting. `--dry-run` previews the changes. Run `--help` for each
+part's purpose and files.
 
 Then start an agent in that directory and describe the product you want. For example:
 
@@ -68,11 +65,15 @@ you omit `--stack`, `docs/CHECK-GATE.md` tells the agent to choose the stack and
 supply appropriate commands. You do not need a setup preamble or a preference
 questionnaire.
 
-MIT is the default. Select another bundled license with `--license Apache-2.0` or
-`--license BSD-3-Clause`. Installation commits include a created or replaced
-license, `.gitignore` and the changed scaffold files. Preserved licenses stay out
-of the commit. `.scaffold/` holds local installation metadata and
-is ignored; the startup and gate instructions remain in tracked `docs/` files so
+When no license exists, the installer creates `LICENSE`. MIT is the default;
+select another bundled template with `--license Apache-2.0` or
+`--license BSD-3-Clause`. Copyright attribution uses the target's configured Git
+author name, or the global Git name in a plain directory. Use `--author "Your Name"`
+to supply it explicitly, including when Git is unavailable.
+
+Installation commits contain changed files. Kept or skipped files stay out of the
+commit. The installer adds `/.scaffold/` to `.gitignore` for local installation
+metadata; the startup and gate instructions remain in tracked `docs/` files so
 they are available in a clone. Existing history and unrelated work are preserved.
 
 Read `ASSEMBLY.md` for installation and upgrades, or `EXPERIMENTS.md` for measuring

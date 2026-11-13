@@ -59,10 +59,10 @@ preference question, fills the active scaffold, preserves the generated license,
 continues the existing setup history, applies the gate and continues into useful
 implementation. With no chosen stack, it should supply appropriate commands after
 choosing one. Test `--no-commit` separately, including a new project whose agent
-creates the README/license and completed-scaffold commits. A pre-existing license
-should remain unchanged while installation proceeds. With `--license` or `--force`,
-identical license text should need no confirmation; declining replacement of
-different text should leave the entire target unchanged.
+creates the README/license and completed-scaffold commits. Reruns should report
+identical copied files as kept and differing files as skipped. `--force` should
+replace differing copied files without prompting. `--dry-run` should preview those
+writes without changing the target or Git state.
 
 Repeat from a clone with no `.scaffold/` directory. The tracked resident and `docs/`
 instructions should still be sufficient; the agent should not ask for missing
