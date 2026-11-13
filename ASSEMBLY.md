@@ -26,6 +26,8 @@ when Git is unavailable or another copyright holder is appropriate.
 
 If the target is the root of a Git repository or worktree, assembly creates a local
 setup commit by default. This includes an empty repository with an unborn branch.
+Commit messages identify the selected parts and record the template, resident file,
+copyright holder and overwrite options. Dry runs preview the same message.
 An unchanged installation succeeds without creating another commit.
 Use `--no-commit` to leave the installation uncommitted instead. A plain directory
 is not initialized as a repository by the installer, and a directory inside some

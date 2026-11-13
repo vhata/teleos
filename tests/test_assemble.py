@@ -231,6 +231,7 @@ class AssemblyTests(unittest.TestCase):
         self.assertEqual((target / ".git/index").read_bytes(), index)
         self.assemble(target, "--parts", "all", "--force")
         self.assertEqual(self.git(target, "show", "HEAD:LICENCE"), self.license_text("bsd-3-clause").strip())
+        self.assertIn("License template: BSD-3-Clause", self.git(target, "log", "-1", "--format=%B"))
         self.assertEqual(self.git(target, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"), "LICENCE")
         self.assertFalse((target / "LICENSE").exists())
         head = self.git(target, "rev-parse", "HEAD")
@@ -318,6 +319,40 @@ class AssemblyTests(unittest.TestCase):
         self.assertTrue((target / "TODO.md").exists())
         self.assertEqual(self.git(target, "show", "HEAD:existing.txt"), "baseline")
         self.assertEqual(self.git(target, "rev-parse", "HEAD^"), head)
+        message = self.git(target, "log", "-1", "--format=%B")
+        self.assertTrue(message.startswith("Assemble Teleos parts 2,4\n"))
+        self.assertIn("Parts: blocked-work agreements", message)
+        self.assertNotIn("Stack template:", message)
+
+    def test_commit_message_matches_dry_run_and_selected_options(self):
+        target = self.repository(committed=True)
+        holder = 'Team & Co. \\ "Research" $name  '
+        resident = "instructions/AGENTS[1].md  "
+        options = ["--parts", "1, 2,\n4", "--stack", "python", "--resident", resident,
+                   "--license", "Apache-2.0", "--force"]
+        expected = (
+            "Assemble Teleos parts 1,2,4\n\nSelected options:\n"
+            "Parts: check-gate blocked-work agreements\n"
+            "Stack template: python\n"
+            f"Resident file: {resident}\n"
+            "License template: Apache-2.0\n"
+            f"Copyright holder: {holder}\n"
+            "Overwrite differing files: yes"
+        )
+        before = self.snapshot(target)
+        head = self.git(target, "rev-parse", "HEAD")
+        index = (target / ".git/index").read_bytes()
+        preview = self.assemble(target, *options, "--dry-run", author=holder)
+        self.assertIn(expected, preview.stdout)
+        self.assertEqual(self.snapshot(target), before)
+        self.assertEqual(self.git(target, "rev-parse", "HEAD"), head)
+        self.assertEqual((target / ".git/index").read_bytes(), index)
+        self.assemble(target, *options, author=holder)
+        self.assertEqual(self.git(target, "log", "-1", "--format=%B"), expected)
+        self.assertTrue((target / resident).is_file())
+        self.assertIn("parts=1,2,4", (target / ".scaffold/manifest").read_text())
+        preview = self.assemble(target, *options, "--dry-run", author=holder)
+        self.assertNotIn("would commit", preview.stdout)
 
     def test_default_commit_and_unrelated_index(self):
         target = self.repository(committed=True)
@@ -328,6 +363,12 @@ class AssemblyTests(unittest.TestCase):
         (target / "notes.txt").write_text("Unrelated notes\n")
         index_before = self.git(target, "ls-files", "--stage", "existing.txt")
         self.assemble(target, "--parts", "all", author=None)
+        message = self.git(target, "log", "-1", "--format=%B")
+        self.assertTrue(message.startswith("Assemble Teleos parts 1,2,3,4,5,6\n"))
+        self.assertIn("Parts: check-gate blocked-work contracts agreements decisions feedback-channel", message)
+        for option in ("Stack template: deferred", "Resident file: AGENTS.md", "License template: MIT",
+                       "Copyright holder: Fixture Owner", "Overwrite differing files: no"):
+            self.assertIn(option, message)
         self.assertEqual(self.git(target, "rev-parse", "HEAD^"), base)
         self.assertEqual(self.git(target, "show", "HEAD:existing.txt"), "baseline")
         self.assertEqual(self.git(target, "ls-files", "--stage", "existing.txt"), index_before)

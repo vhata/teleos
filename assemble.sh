@@ -157,10 +157,13 @@ case "$LICENSE_ID" in
   *) die "unsupported license '$LICENSE_ID'; choose MIT, Apache-2.0, or BSD-3-Clause" ;;
 esac
 if [ "$PARTS" = all ]; then SELECTED="$ALL_PARTS"; else SELECTED="$(printf '%s' "$PARTS" | tr ',' ' ')"; fi
-[ -n "${SELECTED// /}" ] || die "select at least one part"
+selected_parts=""
 for part in $SELECTED; do
   case " $ALL_PARTS " in *" $part "*) ;; *) die "no such part: $part (try --list)" ;; esac
+  selected_parts="${selected_parts:+$selected_parts,}$part"
 done
+[ -n "$selected_parts" ] || die "select at least one part"
+SELECTED="${selected_parts//,/ }"
 has_part() { case " $SELECTED " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 case "$STACK" in ''|typescript-node|python|rust|go|generic-make) ;; *) die "unsupported stack: $STACK" ;; esac
 
@@ -349,7 +352,7 @@ if has_part 1 && [ -z "$STACK" ]; then manifest_stack=unspecified; fi
 cat > "$STAGING/manifest" <<MANIFEST
 # Local installation metadata; tracked instructions work without this file.
 installed=$(date +%Y-%m-%d)
-parts=$(printf '%s' "$SELECTED" | tr ' ' ',')
+parts=$selected_parts
 stack=$manifest_stack
 resident=$RESIDENT
 # Selected template, not an identification of existing licensing.
@@ -373,7 +376,7 @@ if [ "$COMMIT" -eq 1 ]; then
     esac
   done
 fi
-printf '\nassembling parts [%s] into %s\n' "$(printf '%s' "$SELECTED" | tr ' ' ',')" "$TARGET"
+printf '\nassembling parts [%s] into %s\n' "$selected_parts" "$TARGET"
 for path in "${WRITES[@]:-}"; do
   [ -n "$path" ] || continue
   if [ "$DRY" -eq 1 ]; then note "would write $path"
@@ -386,11 +389,26 @@ for path in "${DELETES[@]:-}"; do
 done
 if [ "$COMMIT" -eq 1 ]; then
   if [ "${#COMMIT_FILES[@]}" -eq 0 ]; then note "no tracked changes to commit"
-  elif [ "$DRY" -eq 1 ]; then note "would commit changed installed files (excluding .scaffold/)"
   else
-    git_at "$TARGET" add -- "${COMMIT_FILES[@]}" || die "files installed, but staging failed; changes remain available for review"
-    git_at "$TARGET" commit --only -m "Add Teleos project scaffolding" -- "${COMMIT_FILES[@]}" \
-      || die "files installed, but the commit failed; changes remain available for review"
+    {
+      printf 'Assemble Teleos parts %s\n\nSelected options:\n' "$selected_parts"
+      printf 'Parts:'
+      for part in $SELECTED; do printf ' %s' "${PART_NAME[$part]}"; done
+      printf '\n'
+      if has_part 1; then printf 'Stack template: %s\n' "${STACK:-deferred}"; fi
+      if has_part 4; then printf 'Resident file: %s\n' "$RESIDENT"; fi
+      printf 'License template: %s\nCopyright holder: %s\n' "$LICENSE_ID" "${COPYRIGHT_HOLDER:-unspecified}"
+      if [ "$FORCE" -eq 1 ]; then printf 'Overwrite differing files: yes\n'
+      else printf 'Overwrite differing files: no\n'; fi
+    } > "$STAGING/commit-message"
+    if [ "$DRY" -eq 1 ]; then
+      note "would commit changed installed files with message:"
+      cat "$STAGING/commit-message"
+    else
+      git_at "$TARGET" add -- "${COMMIT_FILES[@]}" || die "files installed, but staging failed; changes remain available for review"
+      git_at "$TARGET" commit --only --cleanup=verbatim --file="$STAGING/commit-message" -- "${COMMIT_FILES[@]}" \
+        || die "files installed, but the commit failed; changes remain available for review"
+    fi
   fi
 else note "changes left uncommitted"; fi
 if [ "$DRY" -eq 1 ]; then
