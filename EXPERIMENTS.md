@@ -64,6 +64,13 @@ identical copied files as kept and differing files as skipped. `--force` should
 replace differing copied files without prompting. `--dry-run` should preview those
 writes without changing the target or Git state.
 
+Use a task with several independently checkable behaviors to assess commit cadence.
+Inspect the transcript and Git history: the agent identifies commit boundaries,
+commits each completed behavior with its related tests and documentation after
+applicable checks pass, then begins the next independent change. Setup commits
+alone do not demonstrate this. Inspect startup edits too: filling placeholders must
+preserve the working agreements and their conditions.
+
 Repeat from a clone with no `.scaffold/` directory. The tracked resident and `docs/`
 instructions should still be sufficient; the agent should not ask for missing
 local installation metadata.

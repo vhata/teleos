@@ -50,6 +50,10 @@ Remove unused headings and fake entries rather than inventing decisions, blocked
 work, test results or human feedback. Complete these documents even if the installer
 already committed their initial templates.
 
+Preserve the working agreements and their conditions when tailoring the resident
+instructions. Replace editorial placeholders without shortening away requirements,
+including commit checkpoints, checks and authorization boundaries.
+
 In `docs/DECISIONS.md`, record reversible choices as Settled, with reasons and what
 would justify revisiting them. Use Open only for real unresolved decisions needing
 the user. If that part is absent, record decisions in the resident file. Empty TODO
@@ -97,6 +101,16 @@ interface. Build the first useful behavior, add meaningful tests, run the gate a
 address failures. For a new gate, demonstrate that a real failing check makes it
 exit nonzero, then restore the working version and run it again. Preserve user
 changes while doing this.
+
+Follow the resident commit checkpoints: implement a change, run its applicable
+checks, inspect the diff, commit, then continue. Start with the first useful,
+checked behavior and commit it before beginning the next independent change.
+Setup commits do not replace incremental implementation commits. Honor an explicit
+instruction to defer committing.
+
+Where independent review is required, commit checked changes while review is
+pending and address findings in focused follow-up commits. Pending review still
+prevents readiness.
 
 Keep the scaffold accurate as implementation develops. Record a genuine need for
 human review without treating routine reversible choices as review blockers.
