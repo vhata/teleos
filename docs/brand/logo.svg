@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Teleos</title>
+  <desc id="desc">Six separate rounded blocks form the letter T.</desc>
+  <g fill="#268579">
+    <rect x="28" y="22" width="60" height="46" rx="8"/>
+    <rect x="98" y="22" width="60" height="46" rx="8"/>
+    <rect x="168" y="22" width="60" height="46" rx="8"/>
+    <rect x="98" y="78" width="60" height="46" rx="8"/>
+    <rect x="98" y="134" width="60" height="46" rx="8"/>
+  </g>
+  <rect x="98" y="190" width="60" height="46" rx="8" fill="#ce8050"/>
+</svg>

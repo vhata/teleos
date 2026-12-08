@@ -1,6 +1,8 @@
+<p><img src="docs/brand/logo.svg" width="80" height="80" alt="Teleos: six parts forming a T"></p>
+
 # Teleos
 
-A kit of separable parts for making a coding agent finish what it started.
+Composable instructions that help coding agents finish and verify their work.
 
 Most of the time an agent stops mid-task it is not because the task is hard. It is
 because it has hit one of three questions the repository cannot answer:
